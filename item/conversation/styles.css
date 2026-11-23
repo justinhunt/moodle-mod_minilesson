@@ -184,15 +184,16 @@
 }
 
 /* The student's line while it waits to be said. */
+/* Dark enough to read over a scene picture (about 6:1 on white), but still lighter than a said line. */
 .conversation-item-box .ml_conv_me .ml_conv_bubble.ml_conv_ghost {
-    background: rgba(255, 255, 255, 0.75);
-    border: 2px dashed #a9b1da;
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px dashed #8f98c9;
     box-shadow: none;
-    color: #9aa0bf;
+    color: #565d85;
 }
 
 .conversation-item-box .ml_conv_look_grey .ml_conv_me .ml_conv_bubble.ml_conv_ghost {
-    background: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.9);
     border-color: transparent;
 }
 
