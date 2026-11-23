@@ -1678,11 +1678,11 @@ $string['generatelessonitem_desc'] = 'Generate a lesson or lesson items using AI
 $string['generate'] = 'Generate';
 
 $string['audiochatstudent'] = 'Student';
-$string['audiochataiassistant'] = 'AI Assistant';
+$string['audiochataipartner'] = 'AI Partner';
 $string['targetwordcount_instructions'] = 'If target word count is greater than 0 then students will be penalized to the extent that their
 total word count is less than the target word count';
 
-$string['geminiapikey_details'] = 'The Gemini key is used for AudioChat. It is not required or used currently for other item types.';
+$string['geminiapikey_details'] = 'The Gemini key is used for AudioChat, and by the AI Assistant when its AI provider is set to this site\'s own Gemini API key. Other item types do not use it.';
 $string['geminiapikey'] = 'Gemini API Key';
 $string['aihelper_modal_title'] = 'AI Helper';
 $string['aihelper_modal_instruction'] = 'Create or edit content in the editor by asking the AI helper.';

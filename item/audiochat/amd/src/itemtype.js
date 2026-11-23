@@ -588,15 +588,19 @@ define(
                             var pictureDiv = document.createElement('div');
                             pictureDiv.innerHTML = `
                                 <img src="${self.itemdata.avatarimage}?themerev=${M.cfg.themerev}"
-                                alt="AI Assistant" class="mr-2 rounded-circle shadow-lg ml_unique_assistant_img">
+                                alt="" class="mr-2 rounded-circle shadow-lg ml_unique_assistant_img">
                                 `;
                             headerDiv.appendChild(pictureDiv);
                         }
                         str.get_strings([
-                            { key: 'audiochataiassistant', component: 'mod_minilesson' },
+                            { key: 'audiochataipartner', component: 'mod_minilesson' },
                             { key: 'audiochatstudent', component: 'mod_minilesson' }
                         ]).then(function (strings) {
                             headerDiv.innerHTML += message.usertype === "user" ? strings[1] : strings[0];
+                            var avatar = headerDiv.querySelector('.ml_unique_assistant_img');
+                            if (avatar) {
+                                avatar.alt = strings[0];
+                            }
                         });
                         contentDiv.appendChild(headerDiv);
 
