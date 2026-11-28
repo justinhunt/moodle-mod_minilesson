@@ -145,6 +145,59 @@
     padding-top: 1rem;
 }
 
+/* The glossary: underlined words in the passage, with the definition in a popover on a tap. */
+.ml_sr_glossbox {
+    position: relative;
+}
+
+.speedreading-item-box .ml_sr_glosshint {
+    margin: -0.5rem 0 0.75rem;
+}
+
+.ml_sr_passage .ml_sr_gloss {
+    border-radius: 2px;
+    cursor: pointer;
+    text-decoration: underline dotted #3c51da;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+}
+
+.ml_sr_passage .ml_sr_gloss:hover,
+.ml_sr_passage .ml_sr_gloss.ml_sr_glossopen {
+    background: #e6e9fd;
+}
+
+.ml_sr_passage .ml_sr_gloss:focus-visible {
+    outline: 2px solid #3c51da;
+    outline-offset: 1px;
+}
+
+.ml_sr_glosspop {
+    background: #fff;
+    border: 1px solid #c7cbe8;
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(20, 28, 67, 0.18);
+    max-width: min(320px, calc(100% - 8px));
+    padding: 0.6rem 0.85rem;
+    position: absolute;
+    z-index: 20;
+}
+
+.ml_sr_glosspop[hidden] {
+    display: none;
+}
+
+.ml_sr_glosspop .ml_sr_glosspop_term {
+    color: #141c43;
+    font-weight: 700;
+    margin-bottom: 0.15rem;
+}
+
+.ml_sr_glosspop .ml_sr_glosspop_definition {
+    color: #343f74;
+    font-size: 0.95rem;
+}
+
 /* Screen 3: the questions. */
 .speedreading-item-box .ml_sr_quizhead {
     align-items: center;

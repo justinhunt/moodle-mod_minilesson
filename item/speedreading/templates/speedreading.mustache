@@ -25,6 +25,7 @@
     * introtitle, introinstructions, introtext, introimage - the introduction screen
     * passage - the reading passage (HTML)
     * wordcount, cpm - the length of the passage, in words (or characters when cpm is true)
+    * hasglossary - the passage has glossary words (the JS marks them, from glossary in the item data)
     * showtimer - show the timer while reading
     * showallquestions - all the questions on one page with a Submit button, instead of one at a time
     * questions - array of question objects (qindex, qnumber, questiontext, sentences)
@@ -80,6 +81,9 @@
         <div class="ml_sr_timerhidden">{{#str}}timerrunning, minilessonitem_speedreading{{/str}}</div>
         {{/showtimer}}
     </div>
+    {{#hasglossary}}
+    <div class="ml_sr_hint ml_sr_glosshint"><i class="fa fa-hand-pointer-o" aria-hidden="true"></i> {{#str}}glossaryhint, minilessonitem_speedreading{{/str}}</div>
+    {{/hasglossary}}
     <div class="ml_sr_passage" dir="{{contentdir}}" lang="{{contentlang}}">{{{passage}}}</div>
     <div class="ml_sr_finishbox">
         <button type="button" class="btn btn-primary ml_sr_bigbutton" data-action="finishreading">{{#str}}finishedreading, minilessonitem_speedreading{{/str}}</button>

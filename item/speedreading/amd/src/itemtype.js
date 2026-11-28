@@ -4,8 +4,9 @@ define(['jquery',
     'core/templates',
     'core/str',
     'core/notification',
-    'mod_minilesson/translatetext'
-], function($, log, anim, templates, str, notification, translatetext) {
+    'mod_minilesson/translatetext',
+    'minilessonitem_speedreading/glossary'
+], function($, log, anim, templates, str, notification, translatetext, glossary) {
     "use strict"; // jshint ;_;
 
     /*
@@ -48,6 +49,7 @@ define(['jquery',
             anim.init({useanimatecss: quizhelper.useanimatecss});
 
             self.init_controls();
+            self.init_glossary(self.controls.reading);
             self.shuffle_answers();
             self.register_events();
             //the lesson's next button only appears on the results screen, so the student cannot
@@ -69,6 +71,26 @@ define(['jquery',
                 submitbutton: container.find('[data-action="submitanswers"]'),
                 results: container.find('[data-region="results"]'),
             };
+        },
+
+        /**
+         * Underline the glossary words in the passage inside $box; a tap shows the definition.
+         *
+         * @param {jQuery} $box the reading screen, or the passage box on the results screen
+         */
+        init_glossary: function($box) {
+            var self = this;
+            if (!self.itemdata.hasglossary || $box.length === 0) {
+                return;
+            }
+            glossary.init($box[0], $box.find('.ml_sr_passage')[0], {
+                glossary: self.itemdata.glossary,
+                //in languages counted in characters a word is found inside a longer run of text: there
+                //are no spaces (Japanese, Chinese, Thai), or particles join on to the word (Korean)
+                nospaces: !!self.itemdata.cpm,
+                contentdir: self.itemdata.contentdir,
+                contentlang: self.itemdata.contentlang,
+            });
         },
 
         shuffle_answers: function() {
@@ -393,6 +415,7 @@ define(['jquery',
                     self.controls.results.html(html).show();
                     templates.runTemplateJS(js);
                     translatetext.init(self.controls.results);
+                    self.init_glossary(self.controls.results.find('.ml_sr_passagebox'));
                     // On the lesson's last item, the results page is where the next button finishes the lesson.
                     self.quizhelper.set_finish_label(self.index, true);
                     self.controls.nextbutton.show();

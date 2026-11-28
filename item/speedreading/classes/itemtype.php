@@ -76,6 +76,12 @@ class itemtype extends item {
     /** @var string The number of words in the passage, when the teacher sets it (0 = count automatically). */
     public const WORDCOUNT = 'customint15';
 
+    /** @var string The glossary: one "word|definition" per line. The words are marked in the passage. */
+    public const GLOSSARY = 'customtext5';
+
+    /** @var int The most glossary entries an item uses. */
+    public const MAXGLOSSARY = 100;
+
     /** @var int The default pass mark, in percent. */
     public const DEFAULT_PASSMARK = 60;
 
@@ -231,6 +237,107 @@ class itemtype extends item {
     }
 
     /**
+     * Read the glossary: one "word|definition" per line, split on the first pipe. Lines with no word or
+     * no definition are skipped, and a word listed twice keeps its first definition.
+     *
+     * @param string $raw the glossary as stored
+     * @return array of ['term' => string, 'definition' => string]
+     */
+    public static function parse_glossary(string $raw): array {
+        $entries = [];
+        $seen = [];
+        foreach (preg_split('/\R/u', $raw) as $line) {
+            $parts = explode('|', $line, 2);
+            $term = utils::super_trim(strip_tags($parts[0]));
+            $definition = utils::super_trim(strip_tags($parts[1] ?? ''));
+            if ($term === '' || $definition === '') {
+                continue;
+            }
+            $key = \core_text::strtolower($term);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $entries[] = ['term' => $term, 'definition' => $definition];
+            if (count($entries) >= self::MAXGLOSSARY) {
+                break;
+            }
+        }
+        return $entries;
+    }
+
+    /**
+     * The sentence of the passage that a glossary word first appears in, or '' if it does not appear.
+     * It tells the AI which meaning of the word is meant.
+     *
+     * @param string $plaintext the passage as plain text
+     * @param string $term the glossary word
+     * @return string
+     */
+    protected static function glossary_sentence(string $plaintext, string $term): string {
+        $pieces = preg_split('/(?<=[.!?\x{3002}\x{FF01}\x{FF1F}])\s*|\n+/u', $plaintext, -1, PREG_SPLIT_NO_EMPTY);
+        // A title such as "Mr." or "Dr." does not end a sentence.
+        $sentences = [];
+        foreach ($pieces as $piece) {
+            $last = count($sentences) - 1;
+            if ($last >= 0 && preg_match('/(^|\s)\p{Lu}\p{Ll}{0,2}\.$/u', $sentences[$last])) {
+                $sentences[$last] .= ' ' . $piece;
+            } else {
+                $sentences[] = $piece;
+            }
+        }
+        $needle = \core_text::strtolower($term);
+        foreach ($sentences as $sentence) {
+            if (strpos(\core_text::strtolower($sentence), $needle) !== false) {
+                return utils::super_trim($sentence);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * The glossary definitions are translated ahead of time into the learners' native languages. The
+     * context is the passage sentence the word appears in (or the word, if it does not appear), so the
+     * AI knows which meaning is meant. A definition written in the lesson language is kept as it is.
+     *
+     * @param stdClass $itemrecord The item's row from the minilesson_rsquestions table.
+     * @return array of ['text' => string, 'context' => string]
+     */
+    public static function get_local_translatables(stdClass $itemrecord) {
+        $entries = self::parse_glossary((string) ($itemrecord->{self::GLOSSARY} ?? ''));
+        if (!$entries) {
+            return [];
+        }
+        $plaintext = self::translatable_plaintext((string) ($itemrecord->{constants::QUESTIONTEXTAREA} ?? ''));
+        $translatables = [];
+        foreach ($entries as $entry) {
+            $sentence = self::glossary_sentence($plaintext, $entry['term']);
+            $translatables[] = ['text' => $entry['definition'], 'context' => $sentence !== '' ? $sentence : $entry['term']];
+        }
+        return $translatables;
+    }
+
+    /**
+     * Show each glossary definition in the learner's native language, where a translation is stored.
+     *
+     * @param stdClass $testitem The template data.
+     * @param callable $lookup Takes the text as written, returns its translation or null.
+     * @param string $lang The language of the translations, for the text direction.
+     * @return stdClass The template data.
+     */
+    public function apply_local_translations(stdClass $testitem, callable $lookup, string $lang) {
+        $dir = utils::is_rtl($lang) ? 'rtl' : 'ltr';
+        foreach ($testitem->glossary ?? [] as $entry) {
+            $translation = $lookup($entry->definition);
+            if ($translation !== null) {
+                $entry->definition = $translation;
+                $entry->dir = $dir;
+            }
+        }
+        return $testitem;
+    }
+
+    /**
      * The number of questions a student must get right for their reading speed to count.
      *
      * @param int $totalquestions the number of questions
@@ -363,6 +470,19 @@ class itemtype extends item {
         }
         $testitem->totalquestions = count($testitem->questions);
         $testitem->needed = self::required_correct($testitem->totalquestions, $testitem->passmark);
+
+        // The glossary words are marked in the passage by the JS, which shows the definition on a tap.
+        // A definition is written in the author's language, so its direction is left to the browser
+        // unless it is swapped for a translation.
+        $testitem->glossary = [];
+        foreach (self::parse_glossary((string) ($itemrecord->{self::GLOSSARY} ?? '')) as $entry) {
+            $testitem->glossary[] = (object) ['term' => $entry['term'], 'definition' => $entry['definition'], 'dir' => 'auto'];
+        }
+        $testitem->hasglossary = !empty($testitem->glossary);
+        // The glossary is in the template data, not a separate field, so get_text_answer_elements() must not
+        // leave a raw copy of it behind.
+        unset($testitem->{self::GLOSSARY});
+        $testitem = $this->set_local_translations($testitem);
 
         return $testitem;
     }
@@ -513,6 +633,18 @@ class itemtype extends item {
             $error->message = get_string('error:passmark', $component);
             return $error;
         }
+        foreach (preg_split('/\R/u', (string) ($newrecord->{self::GLOSSARY} ?? '')) as $line) {
+            if (utils::super_trim($line) === '') {
+                continue;
+            }
+            $parts = explode('|', $line, 2);
+            if (utils::super_trim($parts[0]) === '' || utils::super_trim($parts[1] ?? '') === '') {
+                $error->col = self::GLOSSARY;
+                $error->message = get_string('error:glossaryline', $component, s(utils::super_trim($line)));
+                return $error;
+            }
+        }
+
         $target = $newrecord->{self::TARGETWPM} ?? null;
         // 0 means the language's default.
         if ($target !== null && $target !== '' && (int) $target < 0) {
@@ -559,6 +691,8 @@ class itemtype extends item {
             'optional' => true, 'default' => 0, 'dbname' => self::TARGETWPM];
         $keycols['int15'] = ['jsonname' => 'wordcount', 'type' => 'int',
             'optional' => true, 'default' => 0, 'dbname' => self::WORDCOUNT];
+        $keycols['text5'] = ['jsonname' => 'glossary', 'type' => 'stringarray',
+            'optional' => true, 'default' => [], 'dbname' => self::GLOSSARY];
         for ($qnumber = 1; $qnumber <= self::MAXQUESTIONS; $qnumber++) {
             $feedbackcol = self::col_feedback($qnumber);
             $keycols[substr($feedbackcol, 6)] = ['jsonname' => 'feedback' . $qnumber, 'type' => 'string',
@@ -657,6 +791,16 @@ class itemtype extends item {
             'wordcount' => [
                 'description' => 'The number of words in the passage. Leave out (0) to count automatically.',
             ],
+            'glossary' => [
+                'description' => 'Optional. Words in the passage the learners may not know, as an array of '
+                    . '"word|definition" strings. Each word is underlined wherever it appears in the passage, and a tap '
+                    . 'shows its definition. Write the word exactly as it appears in the passage (e.g. "lanterns", not '
+                    . '"lantern"). The definition is a short translation in the learners\' native language, or a short '
+                    . 'easy definition in the lesson language. Translations into other native languages are made '
+                    . 'automatically, so give each definition only once. Keep the glossary short (up to about 8 words): '
+                    . 'the passage should be easy.',
+                'example' => '["lanterns|lights in a case, carried by hand", "stall|a table where things are sold"]',
+            ],
             'nograde' => [
                 'description' => 'Whether the item is left out of the lesson grade. The grade is the quiz score.',
                 'options' => [
@@ -712,6 +856,7 @@ class itemtype extends item {
                         'shuffleanswer' => 1,
                         'passmark' => 60,
                         'targetwpm' => 200,
+                        'glossary' => ['stall|a table where things are sold at a market'],
                     ],
                 ],
             ],

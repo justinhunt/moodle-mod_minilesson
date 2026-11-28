@@ -128,6 +128,21 @@ class itemform extends baseform {
             1
         );
 
+        // The glossary: words that are underlined in the passage, with a definition on a tap.
+        $mform->addElement(
+            'textarea',
+            itemtype::GLOSSARY,
+            get_string('glossary', $component),
+            [
+                'wrap' => 'off',
+                'rows' => 6,
+                'style' => 'width: 100%;',
+                'placeholder' => get_string('glossary_placeholder', $component),
+            ]
+        );
+        $mform->setType(itemtype::GLOSSARY, PARAM_RAW);
+        $this->add_static_text('glossary_details', '', get_string('glossary_details', $component));
+
         // Screen 3, the questions.
         $mform->addElement('header', 'screen3heading', get_string('screen3', $component));
         $mform->setExpanded('screen3heading', true);
@@ -289,6 +304,17 @@ class itemform extends baseform {
             $correctanswer = (int) ($data[itemtype::col_correctanswer($qnumber)] ?? 1);
             if ($correctanswer > count($answers)) {
                 $errors[itemtype::col_correctanswer($qnumber)] = get_string('error:correctanswertoohigh', $component);
+            }
+        }
+
+        foreach (preg_split('/\R/u', (string) ($data[itemtype::GLOSSARY] ?? '')) as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $parts = explode('|', $line, 2);
+            if (trim($parts[0]) === '' || trim($parts[1] ?? '') === '') {
+                $errors[itemtype::GLOSSARY] = get_string('error:glossaryline', $component, s(trim($line)));
+                break;
             }
         }
 
