@@ -1,4 +1,4 @@
-Version 1.1.64 (Build 2026112100)
+Version 1.1.64 (Build 2026113000)
 - Added Conversation item for scripted dialogs
 - Added glossary to speedreading item
 - Added a "Reading Passage" media prompt. The passage is shown in a box that scrolls, so the questions stay in view.
