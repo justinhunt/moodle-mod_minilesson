@@ -1,0 +1,86 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_minilesson/readingpassage
+
+    The reading passage media prompt: a passage in a box that scrolls and that the student can make
+    taller or shorter, with glossary words that show their definition when tapped. The behaviour is in
+    amd/src/readingpassage.js.
+
+    Context variables required for this template:
+    * uniqid - id of the passage's outer element
+    * passage - the passage, as HTML
+    * height - the height the box starts at, in pixels (0 with autoheight)
+    * autoheight - the box fits the passage, and does not scroll or resize
+    * minheight - the lowest the student can make the box, in pixels
+    * paranumbers - number the paragraphs
+    * markall - mark every occurrence of a glossary word, not only the first
+    * nospaces - the lesson language does not put spaces between words
+    * hasglossary - there is at least one glossary entry
+    * glossaryjson - the glossary entries (term, definition, forms, dir) as JSON
+    * contentdir, contentlang - direction and language of the lesson text (from the item)
+
+    Example context (json):
+    {
+        "uniqid": "ml_rp_1",
+        "passage": "<p>The harbour was quiet in the early morning.</p><p>Then the boats set off.</p>",
+        "height": 300,
+        "autoheight": false,
+        "minheight": 150,
+        "paranumbers": true,
+        "markall": true,
+        "nospaces": false,
+        "hasglossary": true,
+        "glossaryjson": "[{\"term\":\"harbour\",\"definition\":\"a safe place for ships\",\"forms\":[],\"dir\":\"auto\"}]",
+        "contentdir": "ltr",
+        "contentlang": "en-US"
+    }
+}}
+<div class="ml_rp{{#paranumbers}} ml_rp_numbered{{/paranumbers}}{{#autoheight}} ml_rp_auto{{/autoheight}}" id="{{uniqid}}"
+     data-height="{{height}}" data-minheight="{{minheight}}"
+     data-markall="{{#markall}}1{{/markall}}{{^markall}}0{{/markall}}"
+     data-nospaces="{{#nospaces}}1{{/nospaces}}{{^nospaces}}0{{/nospaces}}"
+     data-contentdir="{{contentdir}}" data-contentlang="{{contentlang}}"
+     data-poplabel="{{#str}}readingpassage:definition, mod_minilesson{{/str}}"
+     data-closelabel="{{#str}}readingpassage:close, mod_minilesson{{/str}}"
+     data-glossary="{{glossaryjson}}">
+    {{#hasglossary}}
+    <div class="ml_rp_hint" dir="auto"><i class="fa fa-hand-pointer-o" aria-hidden="true"></i> {{#str}}readingpassage:glossaryhint, mod_minilesson{{/str}}</div>
+    {{/hasglossary}}
+    <div class="ml_rp_frame">
+        <div class="ml_rp_scroll" id="{{uniqid}}_scroll" tabindex="0" role="region"
+             aria-label="{{#str}}readingpassage:label, mod_minilesson{{/str}}"{{^autoheight}} style="max-height: {{height}}px;"{{/autoheight}}>
+            <div class="ml_rp_text" dir="{{contentdir}}" lang="{{contentlang}}">{{{passage}}}</div>
+        </div>
+        <div class="ml_rp_fade" aria-hidden="true"></div>
+    </div>
+    {{^autoheight}}
+    <div class="ml_rp_bar" hidden>
+        <div class="ml_rp_grip" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="{{uniqid}}_scroll"
+             aria-label="{{#str}}readingpassage:resize, mod_minilesson{{/str}}"
+             title="{{#str}}readingpassage:resize, mod_minilesson{{/str}}"><span class="ml_rp_gripicon" aria-hidden="true"></span></div>
+        <button type="button" class="ml_rp_expand" aria-pressed="false"
+                aria-label="{{#str}}readingpassage:expand, mod_minilesson{{/str}}"
+                title="{{#str}}readingpassage:expand, mod_minilesson{{/str}}"><i class="fa fa-expand" aria-hidden="true"></i></button>
+    </div>
+    {{/autoheight}}
+</div>
+{{#js}}
+    require(['mod_minilesson/readingpassage'], function(readingpassage) {
+        readingpassage.init('{{uniqid}}');
+    });
+{{/js}}

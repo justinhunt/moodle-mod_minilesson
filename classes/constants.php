@@ -202,6 +202,30 @@ class constants {
     const TTSPASSAGEVOICE = 'itemttspassagevoice';
     const TTSPASSAGESPEED = 'itemttspassagespeed';
 
+    /** @var string The reading passage media prompt: the passage, as HTML. */
+    const READINGPASSAGE = 'itemreadingpassage';
+    /** @var string The reading passage options (glossary, height, paragraph numbers, mark all), packed as JSON. */
+    const READINGPASSAGEOPTS = 'itemreadingpassageopts';
+    /** @var string Unpacked option: the glossary, one "term|definition|other forms" per line. */
+    const READINGPASSAGEGLOSSARY = 'itemreadingpassageglossary';
+    /** @var string Unpacked option: the height the passage box starts at, in pixels. 0 fits the passage. */
+    const READINGPASSAGEHEIGHT = 'itemreadingpassageheight';
+    /** @var string Unpacked option: number the paragraphs. */
+    const READINGPASSAGEPARANUMBERS = 'itemreadingpassageparanumbers';
+    /** @var string Unpacked option: mark every occurrence of a glossary word, not only the first. */
+    const READINGPASSAGEMARKALL = 'itemreadingpassagemarkall';
+    /** @var int The height the passage box starts at, unless the teacher sets another. */
+    const READINGPASSAGE_DEFAULTHEIGHT = 300;
+    /** @var int The lowest the passage box can be made, in pixels. */
+    const READINGPASSAGE_MINHEIGHT = 150;
+    /** @var int The most glossary entries a reading passage uses. */
+    const READINGPASSAGE_MAXGLOSSARY = 200;
+    /**
+     * @var string[] Languages whose glossary words are found anywhere in the text, because they do not put
+     * spaces between words (or, for Korean, attach particles to them).
+     */
+    const NOSPACE_LANGS = ['ja', 'zh', 'ko', 'th', 'lo', 'km', 'my', 'yu'];
+
     const MEDIAQUESTION = 'itemmedia';
     const QUESTIONTEXTAREA = 'itemtextarea';
     const YTVIDEOID = 'itemytid';

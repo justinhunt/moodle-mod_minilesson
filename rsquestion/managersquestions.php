@@ -224,6 +224,26 @@ if ($edit) {
         } else {
             $data->addtextarea = 0;
         }
+        // Reading passage.
+        if (!empty($data->{constants::READINGPASSAGE})) {
+            $edoptions = constants::ITEMTEXTAREA_EDOPTIONS;
+            $edoptions['context'] = $context;
+            $data->{constants::READINGPASSAGE . 'format'} = FORMAT_HTML;
+            $data->{constants::READINGPASSAGE} = utils::readingpassage_html($data->{constants::READINGPASSAGE});
+            $data = file_prepare_standard_editor(
+                $data,
+                constants::READINGPASSAGE,
+                $edoptions,
+                $context,
+                constants::M_COMPONENT,
+                constants::TEXTQUESTION_FILEAREA,
+                $data->itemid
+            );
+            $data = utils::unpack_readingpassageopts($data);
+            $data->addreadingpassage = 1;
+        } else {
+            $data->addreadingpassage = 0;
+        }
         // TTS Dialog.
         if (!empty($data->{constants::TTSDIALOG})) {
             $data->addttsdialog = 1;
@@ -287,6 +307,7 @@ if ($edit) {
         'addiframe' => $data->addiframe,
         'addttsaudio' => $data->addttsaudio,
         'addtextarea' => $data->addtextarea,
+        'addreadingpassage' => $data->addreadingpassage,
         'addyoutubeclip' => $data->addyoutubeclip,
         'addttsdialog' => $data->addttsdialog,
         'addttspassage' => $data->addttspassage,
@@ -350,6 +371,7 @@ if ($edit) {
             'addiframe' => 0,
             'addttsaudio' => 0,
             'addtextarea' => 0,
+            'addreadingpassage' => 0,
             'addyoutubeclip' => 0,
             'addttsdialog' => 0,
             'addttspassage' => 0];

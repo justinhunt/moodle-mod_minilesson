@@ -198,6 +198,16 @@ abstract class item implements \templatable, \renderable {
         $keycolumns['ttspassageopts'] = ['type' => 'string', 'optional' => true, 'default' => null, 'dbname' => 'itemttspassageopts'];
         $keycolumns['ttspassagevoice'] = ['type' => 'voice', 'optional' => true, 'default' => null, 'dbname' => constants::TTSPASSAGEVOICE];
         $keycolumns['ttspassagespeed'] = ['type' => 'voiceopts', 'optional' => true, 'default' => null, 'dbname' => constants::TTSPASSAGESPEED];
+        $keycolumns['readingpassage'] = ['type' => 'string', 'optional' => true, 'default' => '',
+            'dbname' => constants::READINGPASSAGE];
+        $keycolumns['readingpassageglossary'] = ['type' => 'stringarray', 'optional' => true, 'default' => [],
+            'dbname' => constants::READINGPASSAGEGLOSSARY];
+        $keycolumns['readingpassageheight'] = ['type' => 'int', 'optional' => true,
+            'default' => constants::READINGPASSAGE_DEFAULTHEIGHT, 'dbname' => constants::READINGPASSAGEHEIGHT];
+        $keycolumns['readingpassageparanumbers'] = ['type' => 'boolean', 'optional' => true, 'default' => 0,
+            'dbname' => constants::READINGPASSAGEPARANUMBERS];
+        $keycolumns['readingpassagemarkall'] = ['type' => 'boolean', 'optional' => true, 'default' => 1,
+            'dbname' => constants::READINGPASSAGEMARKALL];
         $keycolumns['text1'] = ['type' => 'string', 'optional' => true, 'default' => null, 'dbname' => 'customtext1'];
         $keycolumns['text1format'] = ['type' => 'int', 'optional' => true, 'default' => 0, 'dbname' => 'customtext1format'];
         $keycolumns['text2'] = ['type' => 'string', 'optional' => true, 'default' => null, 'dbname' => 'customtext2'];
@@ -603,6 +613,45 @@ abstract class item implements \templatable, \renderable {
                     . 'line breaks preserved (HTML or plain text). Prefer this over "text" for anything longer than '
                     . 'a single line - a reading passage, or a dialog with speaker turns - which renders poorly in '
                     . 'the centered "text" heading.',
+            ],
+            'readingpassage' => [
+                'description' => 'A reading passage (HTML or plain text; blank lines become paragraph breaks) shown in '
+                    . 'a box of limited height that scrolls and that the learner can resize, so the passage and the '
+                    . 'questions stay in view together. Prefer this over "textarea" for a passage longer than a few '
+                    . 'lines. Words listed in readingpassageglossary are underlined, and show their definition when tapped.',
+                'example' => '<p>The harbour was quiet in the early morning.</p><p>Then the fishing boats set off.</p>',
+            ],
+            'readingpassageglossary' => [
+                'description' => 'The glossary of the readingpassage: an array of lines, each "term|definition" or '
+                    . '"term|definition|other forms". The term is found in the passage by its exact spelling, ignoring '
+                    . 'case, as a whole word ("harbour" does not mark "harbours"); a term may be several words '
+                    . '("set off"). To also mark other spellings or inflected forms that are in the passage, list them '
+                    . 'after a second pipe, separated by commas. Write the definition in plain text, in simple words '
+                    . 'of the lesson language or in the learners\' native language. The last pipe of a line with two '
+                    . 'or more pipes starts the other forms.',
+                'example' => '["harbour|a sheltered area of water where ships can stay", '
+                    . '"set off|to start a journey|sets off, setting off"]',
+            ],
+            'readingpassageheight' => [
+                'description' => 'The height the readingpassage box starts at, in pixels (at least '
+                    . constants::READINGPASSAGE_MINHEIGHT . '). A shorter passage is not padded. 0 = fit the whole '
+                    . 'passage, with no scrolling inside the box. Default ' . constants::READINGPASSAGE_DEFAULTHEIGHT . '.',
+                'example' => '300',
+            ],
+            'readingpassageparanumbers' => [
+                'description' => 'Whether to number the paragraphs of the readingpassage, so that a question can say '
+                    . '"In paragraph 3...".',
+                'options' => [
+                    ['value' => '0', 'meaning' => 'No paragraph numbers (default)'],
+                    ['value' => '1', 'meaning' => 'Number the paragraphs'],
+                ],
+            ],
+            'readingpassagemarkall' => [
+                'description' => 'Which occurrences of a readingpassageglossary term are marked in the passage.',
+                'options' => [
+                    ['value' => '1', 'meaning' => 'Every occurrence (default)'],
+                    ['value' => '0', 'meaning' => 'Only the first occurrence of each term'],
+                ],
             ],
             'ttspassage' => [
                 'description' => 'A reading passage displayed sentence by sentence, each sentence with its own '
@@ -1193,6 +1242,13 @@ abstract class item implements \templatable, \renderable {
             $testitem->itemtextarea = format_text($itemtextarea, FORMAT_HTML, $editoroptions);
         }
 
+        // Reading passage: the passage in a scrolling, resizable box, with a glossary.
+        $readingpassage = (string) ($itemrecord->{constants::READINGPASSAGE} ?? '');
+        if (utils::super_trim(strip_tags($readingpassage, '<img>')) !== '') {
+            $testitem->itemreadingpassage = true;
+            $testitem->readingpassage = $this->get_readingpassage_data($readingpassage, $editoroptions);
+        }
+
         // Show text prompt or dots, for listen and repeat really.
         $testitem->show_text = $itemrecord->{constants::SHOWTEXTPROMPT};
 
@@ -1211,6 +1267,94 @@ abstract class item implements \templatable, \renderable {
         }
 
         return $testitem;
+    }
+
+    /**
+     * The template data of the reading passage media prompt (templates/readingpassage.mustache).
+     *
+     * @param string $passage the passage as stored, HTML or plain text
+     * @param array $editoroptions the format_text options the other media prompts use
+     * @return \stdClass
+     */
+    protected function get_readingpassage_data(string $passage, $editoroptions) {
+        $itemrecord = $this->itemrecord;
+        $opts = utils::unpack_readingpassageopts(clone $itemrecord);
+
+        $passage = utils::readingpassage_html($passage);
+        // An empty paragraph (editors leave them as spacing) would get a paragraph number of its own.
+        $passage = preg_replace('~<p\b[^>]*>(\s|&nbsp;|\xC2\xA0|<br\s*/?>)*</p>~i', '', $passage);
+
+        $data = new \stdClass();
+        $data->uniqid = \html_writer::random_id('ml_rp_');
+        $data->passage = format_text($passage, FORMAT_HTML, $editoroptions);
+        $height = (int) $opts->{constants::READINGPASSAGEHEIGHT};
+        $data->height = $height;
+        $data->autoheight = $height <= 0;
+        $data->minheight = constants::READINGPASSAGE_MINHEIGHT;
+        $data->paranumbers = !empty($opts->{constants::READINGPASSAGEPARANUMBERS});
+        $data->markall = !empty($opts->{constants::READINGPASSAGEMARKALL});
+        $data->nospaces = in_array(utils::fetch_short_lang($this->moduleinstance->ttslanguage), constants::NOSPACE_LANGS);
+
+        // The definitions are shown in the learner's native language, where a local translation is stored.
+        $glossary = [];
+        foreach (utils::get_readingpassage_glossary($itemrecord) as $entry) {
+            $entry['dir'] = 'auto';
+            $glossary[] = $entry;
+        }
+        if ($glossary) {
+            $found = localtranslations::get_lookup($itemrecord, $this->moduleinstance, $this->get_native_language());
+            if ($found !== null) {
+                [$lookup, $lang] = $found;
+                foreach ($glossary as $index => $entry) {
+                    $translation = $lookup($entry['definition']);
+                    if ($translation !== null) {
+                        $glossary[$index]['definition'] = $translation;
+                        $glossary[$index]['dir'] = utils::is_rtl($lang) ? 'rtl' : 'ltr';
+                    }
+                }
+            }
+        }
+        $data->hasglossary = !empty($glossary);
+        $data->glossaryjson = json_encode($glossary, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return $data;
+    }
+
+    /**
+     * The native language text of the media prompts that local translations translate ahead of time. Every
+     * item type has the media prompts, so this is added to what get_local_translatables() gives.
+     *
+     * Today that is the definitions of the reading passage glossary. The context is the passage sentence
+     * the term is in (or the term, if it is not in the passage), which tells the AI which meaning is meant.
+     *
+     * @param \stdClass $itemrecord The item's row from the minilesson_rsquestions table.
+     * @return array of ['text' => string, 'context' => string]
+     */
+    final public static function get_mediaprompt_translatables(\stdClass $itemrecord) {
+        $passage = (string) ($itemrecord->{constants::READINGPASSAGE} ?? '');
+        if (utils::super_trim($passage) === '') {
+            return [];
+        }
+        $entries = utils::get_readingpassage_glossary($itemrecord);
+        if (!$entries) {
+            return [];
+        }
+        $plaintext = self::translatable_plaintext($passage);
+        $sentences = preg_split('/(?<=[.!?\x{3002}\x{FF01}\x{FF1F}])\s*|\n+/u', $plaintext, -1, PREG_SPLIT_NO_EMPTY);
+        $translatables = [];
+        foreach ($entries as $entry) {
+            $context = $entry['term'];
+            foreach (array_merge([$entry['term']], $entry['forms']) as $needle) {
+                $needle = \core_text::strtolower($needle);
+                foreach ($sentences as $sentence) {
+                    if (strpos(\core_text::strtolower($sentence), $needle) !== false) {
+                        $context = utils::super_trim($sentence);
+                        break 2;
+                    }
+                }
+            }
+            $translatables[] = ['text' => $entry['definition'], 'context' => $context];
+        }
+        return $translatables;
     }
 
     /**
@@ -1252,7 +1396,7 @@ abstract class item implements \templatable, \renderable {
     protected function set_layout($testitem) {
 
         // vertical layout or horizontal layout determined by content options
-        $textset = isset($testitem->itemtextarea) && !empty($testitem->itemtextarea);
+        $textset = !empty($testitem->itemtextarea) || !empty($testitem->itemreadingpassage);
         $imageset = isset($testitem->itemimage) && !empty($testitem->itemimage);
         $videoset = isset($testitem->itemvideo) && !empty($testitem->itemvideo);
         $iframeset = isset($testitem->itemiframe) && !empty($testitem->itemiframe);
@@ -2004,6 +2148,43 @@ abstract class item implements \templatable, \renderable {
             $theitem->{constants::QUESTIONTEXTAREA} = utils::super_trim($data->{constants::QUESTIONTEXTAREA});
         } else {
             $theitem->{constants::QUESTIONTEXTAREA} = utils::super_trim($data->{constants::QUESTIONTEXTAREA});
+        }
+
+        // Reading passage: from the form it is an editor, from an import or an edit it is the text itself.
+        $haspassage = false;
+        if (property_exists($data, constants::READINGPASSAGE . '_editor')) {
+            $data->{constants::READINGPASSAGE . 'format'} = FORMAT_HTML;
+            $data = file_postupdate_standard_editor(
+                $data,
+                constants::READINGPASSAGE,
+                $edoptions,
+                $this->context,
+                constants::M_COMPONENT,
+                constants::TEXTQUESTION_FILEAREA,
+                $theitem->id
+            );
+            $haspassage = true;
+        } else if (property_exists($data, constants::READINGPASSAGE)) {
+            $haspassage = true;
+        }
+        if ($haspassage) {
+            $passage = utils::super_trim($data->{constants::READINGPASSAGE});
+            // An editor that was emptied still holds an empty paragraph.
+            if (preg_match('/^(\s|\xC2\xA0)*$/', html_entity_decode(strip_tags($passage, '<img>')))) {
+                $passage = '';
+            }
+            $theitem->{constants::READINGPASSAGE} = $passage;
+            if ($passage === '') {
+                $theitem->{constants::READINGPASSAGEOPTS} = null;
+            } else if (
+                property_exists($data, constants::READINGPASSAGEGLOSSARY)
+                || property_exists($data, constants::READINGPASSAGEHEIGHT)
+                || !property_exists($data, constants::READINGPASSAGEOPTS)
+            ) {
+                $theitem->{constants::READINGPASSAGEOPTS} = utils::pack_readingpassageopts($data);
+            } else {
+                $theitem->{constants::READINGPASSAGEOPTS} = $data->{constants::READINGPASSAGEOPTS};
+            }
         }
 
         // Item YT Clip.

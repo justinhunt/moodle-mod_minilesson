@@ -7,6 +7,7 @@
             </div>
         </div>
     {{/itemtextarea}}
+    {{#itemreadingpassage}}<div class="mod_minilesson_itemreadingpassage_cont">{{#readingpassage}}{{> mod_minilesson/readingpassage}}{{/readingpassage}}</div>{{/itemreadingpassage}}
     {{#itemnativelangchooser}}<div class="mod_minilesson_nativelangchooser_cont">{{> mod_minilesson/nativelangchooser}}</div>{{/itemnativelangchooser}}
     {{#itemaudio}}<div class="mod_minilesson_itemaudio_cont"><audio controls src="{{{itemaudio}}}" class="mod_minilesson_itemaudio"></audio></div>{{/itemaudio}}
     {{#itemvideo}}<div class="mod_minilesson_itemvideo_cont"><video controls src="{{{itemvideo}}}" class="mod_minilesson_itemvideo"></video></div>{{/itemvideo}}

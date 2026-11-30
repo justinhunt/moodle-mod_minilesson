@@ -334,12 +334,14 @@ abstract class baseform extends \moodleform {
         $m35 = true;
 
         // cut down on the code by using media item types array to pre-prepare fieldsets and media prompt selector
-        $mediaprompts = ['addmedia', 'addiframe', 'addttsaudio', 'addtextarea', 'addyoutubeclip', 'addttsdialog', 'addttspassage', 'addaudiostory', 'nativelangchooser'];
+        $mediaprompts = ['addmedia', 'addiframe', 'addttsaudio', 'addtextarea', 'addreadingpassage', 'addyoutubeclip',
+            'addttsdialog', 'addttspassage', 'addaudiostory', 'nativelangchooser'];
         $keyfields = [
             'addmedia' => constants::MEDIAQUESTION,
             'addiframe' => constants::MEDIAIFRAME,
             'addttsaudio' => constants::TTSQUESTION,
             'addtextarea' => constants::QUESTIONTEXTAREA,
+            'addreadingpassage' => constants::READINGPASSAGE,
             'addyoutubeclip' => constants::YTVIDEOID,
             'addttsdialog' => constants::TTSDIALOG,
             'addttspassage' => constants::TTSPASSAGE,
@@ -404,6 +406,68 @@ abstract class baseform extends \moodleform {
         $this->_form->setDefault(constants::QUESTIONTEXTAREA . '_editor', ['text' => '', 'format' => FORMAT_HTML]);
         $mform->setType(constants::QUESTIONTEXTAREA, PARAM_RAW);
         $mform->addGroup($groupelements, 'groupelements', get_string('itemtextarea', constants::M_COMPONENT), [' '], false);
+        // Change the text block into a reading passage, keeping its text (amd/src/mediaprompts.js does it).
+        $mform->addElement('html', \html_writer::div(
+            \html_writer::tag(
+                'button',
+                get_string('converttoreadingpassage', constants::M_COMPONENT),
+                ['type' => 'button', 'class' => 'btn btn-secondary btn-sm', 'data-action' => 'ml-converttoreadingpassage']
+            ),
+            'ml_mediaprompt_convert mb-2'
+        ));
+        $mform->addElement('html', $fieldsetbottom, []);
+
+        // Reading passage: the passage in a scrolling box the student can resize, with a glossary.
+        $mform->addElement('html', $fieldsettops['addreadingpassage'], []);
+        $passageelements = [];
+        $passageelements[] = &$mform->createElement(
+            'editor',
+            constants::READINGPASSAGE . '_editor',
+            get_string('readingpassage', constants::M_COMPONENT),
+            ['id' => \html_writer::random_id(), 'wrap' => 'virtual', 'style' => 'width: 100%;', 'rows' => '8'],
+            $edoptions
+        );
+        $mform->setDefault(constants::READINGPASSAGE . '_editor', ['text' => '', 'format' => FORMAT_HTML]);
+        $mform->setType(constants::READINGPASSAGE, PARAM_RAW);
+        $mform->addGroup(
+            $passageelements,
+            'readingpassagegroup',
+            get_string('readingpassage', constants::M_COMPONENT),
+            [' '],
+            false
+        );
+        $mform->addElement(
+            'textarea',
+            constants::READINGPASSAGEGLOSSARY,
+            get_string('readingpassageglossary', constants::M_COMPONENT),
+            ['wrap' => 'off', 'rows' => '5', 'style' => 'width: 100%;', 'dir' => 'auto',
+                'placeholder' => get_string('readingpassageglossary_placeholder', constants::M_COMPONENT)]
+        );
+        $mform->setType(constants::READINGPASSAGEGLOSSARY, PARAM_RAW);
+        $mform->addHelpButton(constants::READINGPASSAGEGLOSSARY, 'readingpassageglossary', constants::M_COMPONENT);
+        $mform->addElement(
+            'text',
+            constants::READINGPASSAGEHEIGHT,
+            get_string('readingpassageheight', constants::M_COMPONENT),
+            ['size' => 5]
+        );
+        $mform->setType(constants::READINGPASSAGEHEIGHT, PARAM_INT);
+        $mform->setDefault(constants::READINGPASSAGEHEIGHT, constants::READINGPASSAGE_DEFAULTHEIGHT);
+        $mform->addHelpButton(constants::READINGPASSAGEHEIGHT, 'readingpassageheight', constants::M_COMPONENT);
+        $mform->addElement(
+            'advcheckbox',
+            constants::READINGPASSAGEPARANUMBERS,
+            get_string('readingpassageparanumbers', constants::M_COMPONENT),
+            get_string('readingpassageparanumbers_desc', constants::M_COMPONENT)
+        );
+        $mform->setDefault(constants::READINGPASSAGEPARANUMBERS, 0);
+        $mform->addElement(
+            'advcheckbox',
+            constants::READINGPASSAGEMARKALL,
+            get_string('readingpassagemarkall', constants::M_COMPONENT),
+            get_string('readingpassagemarkall_desc', constants::M_COMPONENT)
+        );
+        $mform->setDefault(constants::READINGPASSAGEMARKALL, 1);
         $mform->addElement('html', $fieldsetbottom, []);
 
         // Question YouTube Clip

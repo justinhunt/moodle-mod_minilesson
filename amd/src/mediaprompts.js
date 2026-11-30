@@ -71,7 +71,7 @@ define(['jquery', 'core/log', 'core/notification', 'core/str'], function ($, log
                 var mediaprompt = $(this).val();
                 var thefieldset = $('#ml_mediaprompt_panel_' + mediaprompt);
                 //tinymce breaks if we move it arround the DOM .. so we dont insertAfter for textarea
-                if (mediaprompt !== 'addtextarea') {
+                if (mediaprompt !== 'addtextarea' && mediaprompt !== 'addreadingpassage') {
                     thefieldset.insertAfter(that.controls.selectcontainer);
                 }
                 thefieldset.fadeIn(500); //thefieldset.show();
@@ -99,6 +99,22 @@ define(['jquery', 'core/log', 'core/notification', 'core/str'], function ($, log
                         break;
                     default:
                         var keyfield = thefieldset.find("input[name='" + keyfieldname + "']");
+                }
+                if (keyfieldname === 'itemreadingpassage') {
+                    // The passage is an editor, and its glossary goes with it.
+                    notification.confirm(
+                        that.strings.deletemediaprompt,
+                        that.strings.reallydeletemediaprompt + thefieldset.find("legend:first").text() + '?',
+                        that.strings.delete,
+                        '',
+                        function () {
+                            that.set_editor_content('itemreadingpassage', '');
+                            thefieldset.find("textarea[name='itemreadingpassageglossary']").val('');
+                            thefieldset.hide();
+                            that.controls.select.find('option[value="addreadingpassage"]').prop('disabled', false);
+                        }
+                    );
+                    return;
                 }
 
                 //fetch the legend text
@@ -167,6 +183,71 @@ define(['jquery', 'core/log', 'core/notification', 'core/str'], function ($, log
                 }
 
             });
+
+            // Change a text block into a reading passage, keeping its text.
+            $('[data-action="ml-converttoreadingpassage"]').on('click', function () {
+                var text = that.get_editor_content('itemtextarea');
+                var passage = that.get_editor_content('itemreadingpassage');
+                var passagefieldset = $('#ml_mediaprompt_panel_addreadingpassage');
+                if (!passagefieldset.is(':visible') || $('<div>').html(passage).text().trim() === '') {
+                    passage = '';
+                }
+                that.set_editor_content('itemreadingpassage', passage + text);
+                that.set_editor_content('itemtextarea', '');
+                $('#ml_mediaprompt_panel_addtextarea').hide();
+                that.controls.select.find('option[value="addtextarea"]').prop('disabled', false);
+                passagefieldset.show();
+                that.controls.select.find('option[value="addreadingpassage"]').prop('disabled', true);
+            });
+        },
+
+        // The textarea behind one of the form's editors, e.g. 'itemtextarea'.
+        get_editor_textarea: function (name) {
+            return $("textarea[name='" + name + "_editor[text]']");
+        },
+
+        // The TinyMCE editor on a textarea, if that is the editor in use.
+        get_tiny_editor: function (textarea) {
+            var tiny = window.tinyMCE || window.tinymce;
+            if (tiny && textarea.length && textarea.attr('id')) {
+                return tiny.get(textarea.attr('id')) || null;
+            }
+            return null;
+        },
+
+        // The HTML in one of the form's editors (TinyMCE, Atto or a plain text area).
+        get_editor_content: function (name) {
+            var textarea = this.get_editor_textarea(name);
+            if (!textarea.length) {
+                return '';
+            }
+            var tinyeditor = this.get_tiny_editor(textarea);
+            if (tinyeditor) {
+                return tinyeditor.getContent();
+            }
+            var atto = $(document.getElementById(textarea.attr('id') + 'editable'));
+            if (atto.length) {
+                return atto.html();
+            }
+            return textarea.val();
+        },
+
+        // Set the HTML in one of the form's editors (TinyMCE, Atto or a plain text area).
+        set_editor_content: function (name, html) {
+            var textarea = this.get_editor_textarea(name);
+            if (!textarea.length) {
+                return;
+            }
+            var tinyeditor = this.get_tiny_editor(textarea);
+            if (tinyeditor) {
+                tinyeditor.setContent(html);
+                tinyeditor.save();
+            }
+            var atto = $(document.getElementById(textarea.attr('id') + 'editable'));
+            if (atto.length) {
+                atto.html(html);
+            }
+            textarea.val(html);
         }
 
     };//end of return value

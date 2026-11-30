@@ -68,11 +68,13 @@ class itemtype extends item
             'ttsdialog', 'ttsdialogvoicea', 'ttsdialogvoiceb', 'ttsdialogvoicec',
             'ttsdialoglabela', 'ttsdialoglabelb', 'ttsdialoglabelc', 'ttsdialogvisible',
             'ttspassage', 'ttspassagevoice', 'ttspassagespeed',
+            'readingpassage', 'readingpassageglossary', 'readingpassageheight',
+            'readingpassageparanumbers', 'readingpassagemarkall',
             'audiofname', 'audiostoryzoom', 'nativelangchooser',
             'ytid', 'ytstart', 'ytend', 'iframe', 'timelimit', 'layout']);
         $fields['type']['example'] = 'page';
         $fields['text']['description'] = 'The page content, as HTML or plain text. A page needs at least one piece '
-            . 'of content: text, tts, ttsdialog, ttspassage, ytid, iframe, an uploaded media file or an audio story.';
+            . 'of content: text, readingpassage, tts, ttsdialog, ttspassage, ytid, iframe, an uploaded media file or an audio story.';
 
         $fields['filesid'] = [
             'jsonname' => 'filesid',
@@ -148,6 +150,7 @@ class itemtype extends item
             || !empty(trim((string) $newrecord->{constants::TTSQUESTION}))
             || !empty(trim((string) $newrecord->{constants::TTSDIALOG}))
             || !empty(trim((string) $newrecord->{constants::TTSPASSAGE}))
+            || !empty(trim((string) ($newrecord->{constants::READINGPASSAGE} ?? '')))
             || !empty(trim((string) $newrecord->{constants::YTVIDEOID}))
             || !empty(trim((string) $newrecord->{constants::MEDIAIFRAME}))
             || $hasmedia;

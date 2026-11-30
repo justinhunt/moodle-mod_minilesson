@@ -76,6 +76,15 @@ class itemeditor {
         constants::TTSPASSAGESPEED,
     ];
 
+    /** @var string[] The reading passage and the options stored packed alongside it. */
+    const READINGPASSAGE_FIELDS = [
+        constants::READINGPASSAGE,
+        constants::READINGPASSAGEGLOSSARY,
+        constants::READINGPASSAGEHEIGHT,
+        constants::READINGPASSAGEPARANUMBERS,
+        constants::READINGPASSAGEMARKALL,
+    ];
+
     /** @var \stdClass the course module */
     protected $cm;
 
@@ -854,6 +863,7 @@ class itemeditor {
         if (!empty($current->{constants::TTSPASSAGE})) {
             $current = utils::unpack_ttspassageopts($current);
         }
+        $current = utils::unpack_readingpassageopts($current);
 
         // Which of the fields the caller sent hold a new value.
         $changedcols = [];
@@ -935,6 +945,15 @@ class itemeditor {
             self::PASSAGE_FIELDS,
             constants::TTSPASSAGE,
             constants::TTSPASSAGEOPTS
+        );
+        $this->set_packed_group(
+            $save,
+            $current,
+            $newrecord,
+            $changedcols,
+            self::READINGPASSAGE_FIELDS,
+            constants::READINGPASSAGE,
+            constants::READINGPASSAGEOPTS
         );
 
         $transaction = $DB->start_delegated_transaction();

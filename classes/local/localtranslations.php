@@ -277,7 +277,11 @@ class localtranslations {
             return [];
         }
         $translatables = [];
-        foreach ($itemclass::get_local_translatables($itemrecord) as $translatable) {
+        $found = array_merge(
+            $itemclass::get_local_translatables($itemrecord),
+            $itemclass::get_mediaprompt_translatables($itemrecord)
+        );
+        foreach ($found as $translatable) {
             $text = utils::super_trim((string) ($translatable['text'] ?? ''));
             if ($text === '') {
                 continue;

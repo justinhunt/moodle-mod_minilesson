@@ -2042,6 +2042,191 @@ class utils {
 
         return $data;
     }
+    /**
+     * Read a reading passage glossary written as lines: "term|definition" or "term|definition|other forms",
+     * with the other forms (other spellings that show the same entry) separated by commas.
+     *
+     * Lines with no term or no definition are skipped, and a term listed twice keeps its first entry.
+     *
+     * @param string|array|null $raw the lines, as text or as an array of lines
+     * @return array of ['term' => string, 'definition' => string, 'forms' => string[]]
+     */
+    public static function parse_readingpassage_glossary($raw): array {
+        if (is_array($raw) || is_object($raw)) {
+            $raw = implode("\n", array_map('strval', (array) $raw));
+        }
+        $entries = [];
+        $seen = [];
+        foreach (preg_split('/\R/u', (string) $raw) as $line) {
+            $parts = explode('|', $line);
+            $term = self::super_trim(strip_tags($parts[0]));
+            $forms = [];
+            if (count($parts) >= 3) {
+                $forms = self::clean_readingpassage_forms(explode(',', array_pop($parts)), $term);
+            }
+            $definition = self::super_trim(strip_tags(implode('|', array_slice($parts, 1))));
+            if ($term === '' || $definition === '') {
+                continue;
+            }
+            $key = \core_text::strtolower($term);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $entries[] = ['term' => $term, 'definition' => $definition, 'forms' => $forms];
+            if (count($entries) >= constants::READINGPASSAGE_MAXGLOSSARY) {
+                break;
+            }
+        }
+        return $entries;
+    }
+
+    /**
+     * Tidy the other forms of a glossary term: no tags, no empty ones, no repeats and not the term itself.
+     *
+     * @param array $forms the forms as given
+     * @param string $term the term they belong to
+     * @return string[]
+     */
+    protected static function clean_readingpassage_forms(array $forms, string $term): array {
+        $clean = [];
+        $seen = [\core_text::strtolower($term) => true];
+        foreach ($forms as $form) {
+            if (!is_scalar($form)) {
+                continue;
+            }
+            $form = self::super_trim(strip_tags((string) $form));
+            $key = \core_text::strtolower($form);
+            if ($form === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $clean[] = $form;
+        }
+        return $clean;
+    }
+
+    /**
+     * Write reading passage glossary entries as lines, the way parse_readingpassage_glossary() reads them.
+     *
+     * @param array $entries of ['term' => string, 'definition' => string, 'forms' => string[]]
+     * @return string one entry per line
+     */
+    public static function readingpassage_glossary_lines(array $entries): string {
+        $lines = [];
+        foreach ($entries as $entry) {
+            $line = $entry['term'] . '|' . $entry['definition'];
+            if (!empty($entry['forms'])) {
+                $line .= '|' . implode(', ', $entry['forms']);
+            } else if (strpos($entry['definition'], '|') !== false) {
+                // The last pipe of a line with two or more starts the other forms, so say there are none.
+                $line .= '|';
+            }
+            $lines[] = $line;
+        }
+        return implode(PHP_EOL, $lines);
+    }
+
+    /**
+     * A reading passage as HTML. Editor content is stored as HTML, but imported content may be plain text:
+     * blank lines are then paragraph breaks (the paragraph numbers need real paragraphs) and other line
+     * ends are line breaks.
+     *
+     * @param string $passage the passage as stored
+     * @return string HTML
+     */
+    public static function readingpassage_html(string $passage): string {
+        if (preg_match('~<(p|br|div|h[1-6]|ul|ol|li|blockquote|table)\b~i', $passage)) {
+            return $passage;
+        }
+        $paragraphs = preg_split('/\R\s*\R/u', trim($passage), -1, PREG_SPLIT_NO_EMPTY);
+        return implode('', array_map(function ($paragraph) {
+            return '<p>' . nl2br(trim($paragraph)) . '</p>';
+        }, $paragraphs));
+    }
+
+    /**
+     * The reading passage glossary entries stored in an item's packed options.
+     *
+     * @param \stdClass $itemrecord the item's row
+     * @return array of ['term' => string, 'definition' => string, 'forms' => string[]]
+     */
+    public static function get_readingpassage_glossary($itemrecord): array {
+        $packed = $itemrecord->{constants::READINGPASSAGEOPTS} ?? null;
+        if (empty($packed) || !self::is_json($packed)) {
+            return [];
+        }
+        $opts = json_decode($packed);
+        if (!is_object($opts) || empty($opts->glossary) || !is_array($opts->glossary)) {
+            return [];
+        }
+        $entries = [];
+        foreach ($opts->glossary as $entry) {
+            $term = self::super_trim((string) ($entry->term ?? ''));
+            $definition = self::super_trim((string) ($entry->definition ?? ''));
+            if ($term === '' || $definition === '') {
+                continue;
+            }
+            $forms = self::clean_readingpassage_forms((array) ($entry->forms ?? []), $term);
+            $entries[] = ['term' => $term, 'definition' => $definition, 'forms' => $forms];
+        }
+        return $entries;
+    }
+
+    /**
+     * Pack the reading passage options (glossary, height, paragraph numbers, mark all) into JSON for the DB.
+     * Options that are not set get their defaults.
+     *
+     * @param \stdClass $data holds the unpacked options (see unpack_readingpassageopts())
+     * @return string JSON
+     */
+    public static function pack_readingpassageopts($data) {
+        $opts = new \stdClass();
+        $opts->glossary = self::parse_readingpassage_glossary($data->{constants::READINGPASSAGEGLOSSARY} ?? '');
+        $height = $data->{constants::READINGPASSAGEHEIGHT} ?? null;
+        if ($height === null || $height === '' || !is_numeric($height)) {
+            $height = constants::READINGPASSAGE_DEFAULTHEIGHT;
+        }
+        $height = (int) $height;
+        if ($height > 0) {
+            $height = max(constants::READINGPASSAGE_MINHEIGHT, $height);
+        } else {
+            $height = 0;
+        }
+        $opts->height = $height;
+        $opts->paranumbers = empty($data->{constants::READINGPASSAGEPARANUMBERS}) ? 0 : 1;
+        $markall = $data->{constants::READINGPASSAGEMARKALL} ?? 1;
+        $opts->markall = empty($markall) ? 0 : 1;
+        return json_encode($opts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Unpack the reading passage options onto the record, one property per option. Unlike the TTS passage,
+     * this always sets every option (the defaults when nothing is stored), so that an export can tell a
+     * default from a set value.
+     *
+     * @param \stdClass $data the item's row, or form data made from it
+     * @return \stdClass the same object, with the options set
+     */
+    public static function unpack_readingpassageopts($data) {
+        $opts = null;
+        $packed = $data->{constants::READINGPASSAGEOPTS} ?? null;
+        if (!empty($packed) && self::is_json($packed)) {
+            $opts = json_decode($packed);
+        }
+        if (!is_object($opts)) {
+            $opts = new \stdClass();
+        }
+        $glossary = self::readingpassage_glossary_lines(self::get_readingpassage_glossary($data));
+        // An empty glossary is null, the "nothing here" that an export of a list of lines expects.
+        $data->{constants::READINGPASSAGEGLOSSARY} = $glossary === '' ? null : $glossary;
+        $data->{constants::READINGPASSAGEHEIGHT} = isset($opts->height)
+            ? (int) $opts->height : constants::READINGPASSAGE_DEFAULTHEIGHT;
+        $data->{constants::READINGPASSAGEPARANUMBERS} = empty($opts->paranumbers) ? 0 : 1;
+        $data->{constants::READINGPASSAGEMARKALL} = (isset($opts->markall) && empty($opts->markall)) ? 0 : 1;
+        return $data;
+    }
+
     public static function pack_ttsdialogopts($data) {
         $opts = new \stdClass();
         // more overcaution

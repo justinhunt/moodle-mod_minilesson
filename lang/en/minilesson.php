@@ -899,7 +899,7 @@ $string['error:correctanswer'] = 'INVALID ANSWER';
 $string['error:correctanswerrange'] = 'The correct answer must be a number between 1 and {$a} (the number of answer options)';
 $string['error:toomanyanswers'] = 'Too many answer options. The maximum is {$a}';
 $string['error:invalidoptionvalue'] = 'Value "{$a->value}" is not one of the allowed values: {$a->allowed}';
-$string['error:pagenocontent'] = 'A page item needs some content: text, textarea, tts, ttsdialog, ttspassage, ytid, iframe, nativelangchooser or an uploaded media file';
+$string['error:pagenocontent'] = 'A page item needs some content: text, textarea, readingpassage, tts, ttsdialog, ttspassage, ytid, iframe, nativelangchooser or an uploaded media file';
 $string['error:nogaps'] = 'No gaps found. Enclose the gap letters in square brackets, e.g. "This is my d[og]"';
 $string['error:needspipepair'] = 'Each line needs a pipe-separated pair, e.g. "Term|Definition"';
 $string['error:invalidyarn'] = 'The yarn script must start with a "title: Start" node, and every node needs "---" after its header and "===" after its body';
@@ -1873,3 +1873,24 @@ $string['edit:unknownsetting'] = '"{$a->setting}" is not a setting that can be c
 $string['edit:badsetting'] = 'That value is not allowed for "{$a->setting}". It takes: {$a->allowed}.';
 $string['edit:badsettings'] = 'settingsjson must be a JSON object of setting name to value, like {"showqtitles": "0"}.';
 
+
+// Reading passage media prompt.
+$string['addreadingpassage'] = 'Reading Passage';
+$string['addreadingpassage_instructions'] = 'A reading text in a box that scrolls, so that the questions stay in view. Students can make the box taller or shorter. Words in the glossary are underlined, and show their definition when tapped.';
+$string['readingpassage'] = 'Passage';
+$string['readingpassageglossary'] = 'Glossary';
+$string['readingpassageglossary_help'] = 'One entry per line, in the format: word | definition<br>e.g. harbour | a sheltered area of water where ships can stay<br><br>The word is found in the passage by its exact spelling, ignoring upper and lower case, and only as a whole word: "harbour" does not mark "harbours". An entry can be more than one word, e.g. "set off".<br><br>To mark other forms of the word as well, list them after a second pipe, separated by commas:<br>set off | to start a journey | sets off, setting off';
+$string['readingpassageglossary_placeholder'] = 'word | definition';
+$string['readingpassageheight'] = 'Initial height (px)';
+$string['readingpassageheight_help'] = 'The height of the passage box when the item opens, in pixels. A longer passage scrolls inside the box. A shorter passage is not padded. Enter 0 to fit the whole passage, with no scrolling inside the box.';
+$string['readingpassageparanumbers'] = 'Paragraph numbers';
+$string['readingpassageparanumbers_desc'] = 'Show a number beside each paragraph';
+$string['readingpassagemarkall'] = 'Mark all occurrences';
+$string['readingpassagemarkall_desc'] = 'Underline a glossary word every time it appears, not only the first time';
+$string['converttoreadingpassage'] = 'Change to a Reading Passage';
+$string['readingpassage:label'] = 'Reading passage';
+$string['readingpassage:glossaryhint'] = 'Tap an underlined word to see what it means.';
+$string['readingpassage:resize'] = 'Change the height of the passage';
+$string['readingpassage:expand'] = 'Show the whole passage';
+$string['readingpassage:definition'] = 'Glossary';
+$string['readingpassage:close'] = 'Close';

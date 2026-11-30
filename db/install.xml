@@ -95,6 +95,8 @@
             <FIELD NAME="itemttsdialogopts" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="itemttspassage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="itemttspassageopts" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+            <FIELD NAME="itemreadingpassage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+            <FIELD NAME="itemreadingpassageopts" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="customtext1" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="customtext1format" TYPE="int" LENGTH="2" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="customtext2" TYPE="text" NOTNULL="false" SEQUENCE="false"/>

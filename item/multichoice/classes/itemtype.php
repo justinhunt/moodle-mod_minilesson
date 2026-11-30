@@ -358,6 +358,8 @@ class itemtype extends item {
         // Shared fields (type/required/default seeded from get_keycolumns; prose from the base catalog).
         $fields = static::aigen_common_import_field_specs(['type', 'name', 'visible', 'instructions', 'text',
             'textarea',
+            'readingpassage', 'readingpassageglossary', 'readingpassageheight',
+            'readingpassageparanumbers', 'readingpassagemarkall',
             'tts', 'ttsvoice', 'ttsoption', 'ttsautoplay',
             'ttsdialog', 'ttsdialogvoicea', 'ttsdialogvoiceb', 'ttsdialogvoicec',
             'ttsdialoglabela', 'ttsdialoglabelb', 'ttsdialoglabelc', 'ttsdialogvisible',

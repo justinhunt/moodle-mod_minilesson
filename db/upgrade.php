@@ -1723,5 +1723,21 @@ function xmldb_minilesson_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026112000, 'minilesson');
     }
 
+    if ($oldversion < 2026113000) {
+        // The reading passage media prompt: the passage, and its options (glossary, height) packed as JSON.
+        $table = new xmldb_table(constants::M_QTABLE);
+        $fields = [];
+        $fields[] = new xmldb_field('itemreadingpassage', XMLDB_TYPE_TEXT, null, null, null, null, null, 'itemttspassageopts');
+        $fields[] = new xmldb_field('itemreadingpassageopts', XMLDB_TYPE_TEXT, null, null, null, null, null, 'itemreadingpassage');
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        // Minilesson savepoint reached.
+        upgrade_mod_savepoint(true, 2026113000, 'minilesson');
+    }
+
     return true;
 }

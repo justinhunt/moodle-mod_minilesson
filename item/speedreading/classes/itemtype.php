@@ -405,7 +405,8 @@ class itemtype extends item {
         // Audio of the passage, or any other media, would undo the reading exercise, so none is shown
         // even when an import supplied it.
         $hidden = ['title', 'iteminstructions', 'itemtext', 'itemimage', 'itemtextarea', 'itemvideo', 'itemaudio',
-            'itemiframe', 'itemytvideoid', 'itemttsaudio', 'itemttsdialog', 'itemttspassage', 'audiostory',
+            'itemiframe', 'itemytvideoid', 'itemttsaudio', 'itemttsdialog', 'itemttspassage', 'itemreadingpassage',
+            'readingpassage', 'audiostory',
             'itemnativelangchooser'];
         foreach ($hidden as $field) {
             unset($testitem->{$field});

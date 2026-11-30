@@ -1161,6 +1161,261 @@
   object-fit: scale-down;
 }
 
+.mod_minilesson_itemreadingpassage_cont {
+  width: 100%;
+  max-width: 700px;
+  margin: 10px auto 0;
+}
+
+.ml_rp {
+  text-align: start;
+}
+
+.ml_rp .ml_rp_hint {
+  color: #343f74;
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.ml_rp .ml_rp_hint[hidden] {
+  display: none;
+}
+
+.ml_rp .ml_rp_frame {
+  background: #FFFFFF;
+  border: 1px solid #C7CBE8;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.ml_rp.ml_rp_resizable .ml_rp_frame {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ml_rp .ml_rp_scroll {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ml_rp.ml_rp_auto .ml_rp_scroll {
+  overflow-y: visible;
+}
+
+.ml_rp .ml_rp_scroll:focus-visible {
+  outline: 2px solid #3C51DA;
+  outline-offset: -2px;
+}
+
+.ml_rp .ml_rp_text {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.ml_rp .ml_rp_text > :last-child {
+  margin-bottom: 0;
+}
+
+.ml_rp .ml_rp_fade {
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #FFFFFF);
+  bottom: 0;
+  height: 2.5rem;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  transition: opacity 0.2s;
+}
+
+.ml_rp.ml_rp_more .ml_rp_fade {
+  opacity: 1;
+}
+
+.ml_rp.ml_rp_numbered .ml_rp_text {
+  counter-reset: ml_rp_paragraph;
+  padding-inline-start: 2.25em;
+}
+
+.ml_rp.ml_rp_numbered .ml_rp_text p {
+  counter-increment: ml_rp_paragraph;
+  position: relative;
+}
+
+.ml_rp.ml_rp_numbered .ml_rp_text p::before {
+  color: #5a6392;
+  content: counter(ml_rp_paragraph);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  inset-inline-start: -2.75em;
+  position: absolute;
+  text-align: end;
+  user-select: none;
+  width: 2em;
+}
+
+.ml_rp .ml_rp_bar {
+  align-items: stretch;
+  background: #F2F2FD;
+  border: 1px solid #C7CBE8;
+  border-radius: 0 0 8px 8px;
+  border-top: 0;
+  display: flex;
+}
+
+.ml_rp .ml_rp_bar[hidden] {
+  display: none;
+}
+
+.ml_rp .ml_rp_grip {
+  align-items: center;
+  cursor: ns-resize;
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 24px;
+  touch-action: none;
+  user-select: none;
+}
+
+.ml_rp .ml_rp_gripicon {
+  background: #5a6392;
+  border-radius: 2px;
+  box-shadow: 0 6px 0 -1px #5a6392, 0 -6px 0 -1px #5a6392;
+  display: block;
+  height: 3px;
+  width: 36px;
+}
+
+.ml_rp .ml_rp_grip:hover,
+.ml_rp.ml_rp_dragging .ml_rp_grip {
+  background: #E6E9FD;
+}
+
+.ml_rp .ml_rp_grip:focus-visible,
+.ml_rp .ml_rp_expand:focus-visible {
+  outline: 2px solid #3C51DA;
+  outline-offset: -2px;
+}
+
+.ml_rp .ml_rp_expand {
+  background: transparent;
+  border: 0;
+  border-inline-start: 1px solid #C7CBE8;
+  color: #343f74;
+  flex: 0 0 auto;
+  line-height: 1;
+  min-height: 24px;
+  padding: 0 0.75rem;
+}
+
+.ml_rp .ml_rp_expand:hover {
+  background: #E6E9FD;
+}
+
+.ml_rp.ml_rp_dragging {
+  user-select: none;
+}
+
+.ml_rp .ml_rp_gloss {
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  color: inherit;
+  cursor: pointer;
+  display: inline;
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+  padding: 0;
+  text-align: inherit;
+  text-decoration: underline dotted #3C51DA;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  user-select: text;
+  white-space: inherit;
+}
+
+.ml_rp .ml_rp_gloss:hover,
+.ml_rp .ml_rp_gloss.ml_rp_glossopen {
+  background: #E6E9FD;
+}
+
+.ml_rp .ml_rp_gloss:focus-visible {
+  outline: 2px solid #3C51DA;
+  outline-offset: 1px;
+}
+
+.ml_rp_pop {
+  background: #FFFFFF;
+  border: 1px solid #C7CBE8;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 28, 67, 0.18);
+  box-sizing: border-box;
+  /*rtl:ignore*/
+  left: 0;
+  max-width: 340px;
+  min-width: 160px;
+  padding: 0.6rem 0.85rem;
+  padding-inline-end: 2.25rem;
+  position: absolute;
+  text-align: start;
+  top: 0;
+  z-index: 1100;
+}
+
+.ml_rp_pop[hidden] {
+  display: none;
+}
+
+.ml_rp_pop:focus {
+  outline: none;
+}
+
+.ml_rp_pop .ml_rp_pop_term {
+  color: #141c43;
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+}
+
+.ml_rp_pop .ml_rp_pop_definition {
+  color: #343f74;
+  font-size: 0.95rem;
+}
+
+.ml_rp_pop .ml_rp_pop_extras:empty {
+  display: none;
+}
+
+.ml_rp_pop .ml_rp_pop_close {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #343f74;
+  font-size: 1.25rem;
+  height: 1.75rem;
+  inset-inline-end: 0.25rem;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  top: 0.25rem;
+  width: 1.75rem;
+}
+
+.ml_rp_pop .ml_rp_pop_close:hover {
+  background: #E6E9FD;
+}
+
+.ml_rp_pop .ml_rp_pop_close:focus-visible {
+  outline: 2px solid #3C51DA;
+}
+
 .mod_minilesson_ttrec_waveButtonContainer {
   position: relative;
   margin: auto;

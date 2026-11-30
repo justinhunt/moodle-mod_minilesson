@@ -626,6 +626,10 @@ class import {
         if (!empty($newrecord->{constants::TTSPASSAGE})) {
             $newrecord->{constants::TTSPASSAGEOPTS} = utils::pack_ttspassageopts($newrecord);
         }
+        // Reading passage opts.
+        if (utils::super_trim((string) ($newrecord->{constants::READINGPASSAGE} ?? '')) !== '') {
+            $newrecord->{constants::READINGPASSAGEOPTS} = utils::pack_readingpassageopts($newrecord);
+        }
 
         return [$newrecord, null];
     }
@@ -1092,6 +1096,9 @@ class import {
             $itemrecord = utils::unpack_ttspassageopts($itemrecord);
         }
         $itemrecord->{constants::TTSPASSAGEOPTS} = null;
+
+        // Reading passage opts. Always unpacked, so that an item with no passage has the defaults.
+        $itemrecord = utils::unpack_readingpassageopts($itemrecord);
 
         // make an empty item object
         $itemobj = new \stdClass();

@@ -336,17 +336,24 @@ class itemtype extends item {
      */
     public static function aigen_fetch_import_spec() {
         $fields = static::aigen_common_import_field_specs(['type', 'name', 'visible', 'instructions', 'text',
-            'textarea', 'tts', 'ttsvoice', 'ttsoption', 'ttsautoplay',
+            'textarea',
+            'readingpassage', 'readingpassageglossary', 'readingpassageheight',
+            'readingpassageparanumbers', 'readingpassagemarkall',
+            'tts', 'ttsvoice', 'ttsoption', 'ttsautoplay',
             'ttsdialog', 'ttsdialogvoicea', 'ttsdialogvoiceb', 'ttsdialogvoicec',
             'ttsdialoglabela', 'ttsdialoglabelb', 'ttsdialoglabelc', 'ttsdialogvisible',
             'ttspassage', 'ttspassagevoice', 'ttspassagespeed',
             'ytid', 'ytstart', 'ytend', 'timelimit', 'layout']);
         $fields['type']['example'] = 'multichoicequiz';
         $fields['text']['description'] = 'Optional short heading-level text shown above the activity. '
-            . 'Put the reading passage itself in "textarea", not here.';
-        $fields['textarea']['description'] = 'The shared resource the questions are about, e.g. the reading '
-            . 'passage, as HTML or plain text. For a listening quiz leave this empty and deliver the passage '
-            . 'with ttsdialog or ttspassage instead.';
+            . 'Put the reading passage itself in "readingpassage", not here.';
+        $fields['textarea']['description'] = 'A shared resource the questions are about, as HTML or plain text, '
+            . 'shown in full with no scrolling. For a reading passage use "readingpassage" instead. For a '
+            . 'listening quiz leave this empty and deliver the passage with ttsdialog or ttspassage instead.';
+        $fields['readingpassage']['description'] = 'The reading passage the questions are about, as HTML or plain '
+            . 'text. It is shown in a box of limited height that scrolls, so the passage and the questions stay '
+            . 'in view together. Words listed in readingpassageglossary are underlined and show their definition '
+            . 'when tapped.';
 
         // The per-question fields.
         $ownfields = [];
@@ -438,7 +445,7 @@ class itemtype extends item {
 
         return [
             'usage' => 'Compose one item object per quiz. Supply the shared resource (a reading passage in '
-                . '"textarea", or a listening passage/conversation via ttsdialog or ttspassage), then '
+                . '"readingpassage", or a listening passage/conversation via ttsdialog or ttspassage), then '
                 . 'question1/answers1/correctanswer1 (required) and up to ' . (self::MAXQUESTIONS - 1)
                 . ' more numbered question/answers/correctanswer sets, each optionally with a feedbackN '
                 . 'explaining its correct answer. Every filled-in question needs at least '
@@ -459,7 +466,7 @@ class itemtype extends item {
                         'type' => 'multichoicequiz',
                         'name' => 'Reading quiz',
                         'instructions' => 'Read the passage and answer the questions.',
-                        'textarea' => '<p>A big man jogs to his car and leans on it to rest. A young man sees him '
+                        'readingpassage' => '<p>A big man jogs to his car and leans on it to rest. A young man sees him '
                             . 'and misunderstands - he thinks the big man is pushing the car, so he helps push. '
                             . 'The car falls off the cliff.</p>',
                         'question1' => 'Why does the big man lean on the car?',
