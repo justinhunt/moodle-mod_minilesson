@@ -1,6 +1,7 @@
 Version 1.1.65 (Build 2026120100)
 - Conversation items can now be made by AI agents (MCP) and by JSON import. The import now refuses
   dialog lines that start with C) or >>, and setting values that are not allowed.
+- Item export no longer includes empty lists, or the item TTS voice and speed when the item has no TTS text.
 
 Version 1.1.64 (Build 2026113000)
 - Added Conversation item for scripted dialogs

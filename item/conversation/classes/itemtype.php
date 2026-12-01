@@ -472,6 +472,7 @@ class itemtype extends item {
             ],
             'voiceopt' => [
                 'description' => 'Reading speed of the TTS voices.',
+                'default' => 'normal',
                 'options' => [
                     ['value' => 'normal', 'meaning' => 'Normal speed (default; any unrecognised value also maps to normal)'],
                     ['value' => 'slow', 'meaning' => 'Slow reading speed'],
@@ -644,7 +645,8 @@ class itemtype extends item {
             'dbname' => self::CHECKMODE];
         $keycols['int3'] = ['jsonname' => 'prompthelp', 'type' => 'int', 'optional' => true, 'default' => self::PROMPT_FULL,
             'dbname' => self::PROMPTHELP];
-        $keycols['int4'] = ['jsonname' => 'voiceopt', 'type' => 'voiceopts', 'optional' => true, 'default' => null,
+        $keycols['int4'] = ['jsonname' => 'voiceopt', 'type' => 'voiceopts', 'optional' => true,
+            'default' => constants::TTS_NORMAL,
             'dbname' => constants::POLLYOPTION];
         $keycols['int5'] = ['jsonname' => 'promptlook', 'type' => 'int', 'optional' => true, 'default' => self::LOOK_DOTTED,
             'dbname' => self::PROMPTLOOK];

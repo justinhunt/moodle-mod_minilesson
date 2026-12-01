@@ -1115,6 +1115,22 @@ class import {
                 // Skip.
                 continue;
             }
+            // An optional list with no lines is at its default too, though "" does not equal [] above.
+            if (
+                $keycolumn['optional'] == true && $keycolumn['type'] === 'stringarray' && empty($keycolumn['default'])
+                && utils::super_trim((string) $fieldvalue) === ''
+            ) {
+                continue;
+            }
+            // The item TTS settings mean nothing without item TTS text. Every saved item has a voice
+            // (an import picks one at random), so without this every export would carry one.
+            if (
+                in_array($keycolumn['dbname'], [constants::TTSQUESTIONVOICE, constants::TTSQUESTIONOPTION,
+                    constants::TTSAUTOPLAY], true)
+                && utils::super_trim((string) ($itemrecord->{constants::TTSQUESTION} ?? '')) === ''
+            ) {
+                continue;
+            }
 
             // Turn db values into human values.
             switch ($keycolumn['type']) {

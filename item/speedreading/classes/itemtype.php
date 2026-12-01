@@ -641,7 +641,7 @@ class itemtype extends item {
             $parts = explode('|', $line, 2);
             if (utils::super_trim($parts[0]) === '' || utils::super_trim($parts[1] ?? '') === '') {
                 $error->col = self::GLOSSARY;
-                $error->message = get_string('error:glossaryline', $component, s(utils::super_trim($line)));
+                $error->message = get_string('error:glossaryline', $component, utils::super_trim($line));
                 return $error;
             }
         }
