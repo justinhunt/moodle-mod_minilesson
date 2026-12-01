@@ -341,17 +341,269 @@ class itemtype extends item {
      * @return false|stdClass false when valid, or an error object with col and message
      */
     public static function validate_import($newrecord, $cm) {
-        $turns = self::parse_dialog($newrecord->{self::DIALOG} ?? '');
+        $component = 'minilessonitem_conversation';
+        $dialog = (string) ($newrecord->{self::DIALOG} ?? '');
+
+        // Lines in the TTS dialog format that this item cannot use: a third speaker, or a sound effect.
+        // Without this check they would become lines of text that the speakers say aloud.
+        foreach (preg_split('/\R/u', $dialog) as $line) {
+            $line = utils::super_trim($line);
+            if (preg_match('/^([Cc]\)|>>)/u', $line)) {
+                return self::import_error(self::DIALOG, get_string('error:dialogprefix', $component, $line));
+            }
+        }
+
         $speakers = array_unique(array_map(function ($turn) {
             return $turn->speaker;
-        }, $turns));
+        }, self::parse_dialog($dialog)));
         if (count($speakers) < 2) {
-            $error = new stdClass();
-            $error->col = self::DIALOG;
-            $error->message = get_string('error:dialogspeakers', 'minilessonitem_conversation');
-            return $error;
+            return self::import_error(self::DIALOG, get_string('error:dialogspeakers', $component));
+        }
+
+        // The settings are numbers, and the import turns any text into 0, so a wrong value would quietly
+        // become a different setting.
+        $allowed = [
+            self::STUDENTROLE => [self::ROLE_A, self::ROLE_B, self::ROLE_CHOOSE],
+            self::CHECKMODE => [self::CHECK_AUTO, self::CHECK_SELF],
+            self::PROMPTHELP => [self::PROMPT_FULL, self::PROMPT_INITIALS, self::PROMPT_HIDDEN],
+            self::PROMPTLOOK => [self::LOOK_DOTTED, self::LOOK_GREY],
+        ];
+        foreach ($allowed as $col => $values) {
+            if (isset($newrecord->{$col}) && !in_array((int) $newrecord->{$col}, $values, true)) {
+                $a = (object) ['value' => (int) $newrecord->{$col}, 'allowed' => implode(', ', $values)];
+                return self::import_error($col, get_string('error:badoption', $component, $a));
+            }
         }
         return false;
+    }
+
+    /**
+     * An import error for validate_import().
+     *
+     * @param string $col the db column at fault
+     * @param string $message what is wrong
+     * @return stdClass
+     */
+    protected static function import_error($col, $message) {
+        $error = new stdClass();
+        $error->col = $col;
+        $error->message = $message;
+        return $error;
+    }
+
+    /**
+     * Warn, without refusing the item, when both parts have the same voice. "auto" picks a voice at random
+     * for each part, so the two can turn out the same.
+     *
+     * @param stdClass $newrecord the db-ready import record
+     * @param stdClass $cm the course module
+     * @return array warning messages
+     */
+    public static function import_warnings($newrecord, $cm) {
+        $voicea = $newrecord->{self::VOICEA} ?? '';
+        $voiceb = $newrecord->{self::VOICEB} ?? '';
+        if ($voicea !== '' && $voicea === $voiceb) {
+            $name = $voicea;
+            foreach (constants::ALL_VOICES as $langvoices) {
+                if (isset($langvoices[$voicea])) {
+                    $name = $langvoices[$voicea];
+                    break;
+                }
+            }
+            return [get_string('warning:samevoice', 'minilessonitem_conversation', $name)];
+        }
+        return [];
+    }
+
+    /**
+     * The machine readable import spec, for AI agents composing import JSON.
+     *
+     * @return array
+     */
+    public static function aigen_fetch_import_spec() {
+        $fields = static::aigen_common_import_field_specs(['type', 'name', 'visible', 'instructions', 'text']);
+        $fields['type']['example'] = 'conversation';
+        $fields['text']['description'] = 'Optional short line shown on the start screen above the conversation, '
+            . 'e.g. the situation: "At the cafe". Keep it to one line.';
+
+        $voicenote = 'A voice display name (case-insensitive) for the lesson language, e.g. "Joanna" or "Matthew" '
+            . '(en-US), or "auto" to let the server pick one at random. Give the two parts two different voices '
+            . '(for example a female and a male voice) so the speakers are easy to tell apart; with "auto" the '
+            . 'two can turn out the same, and the import then warns.';
+
+        $ownfields = [
+            'dialog' => [
+                'required' => true,
+                'description' => 'The fixed two-person dialog, as an array of strings, one turn per entry. Start every '
+                    . 'entry with "A) " or "B) " to say who speaks it, e.g. "A) Hi, can I help you?". An entry with '
+                    . 'no prefix is another turn for the previous speaker. Both A and B must have lines. Only two '
+                    . 'speakers: unlike ttsdialog there is no "C)", and no ">>" sound effects. The learner says '
+                    . 'their lines aloud and, with auto check, speech recognition must match each one, so write '
+                    . 'natural spoken sentences at the learner level, keep each turn short (one or two sentences, '
+                    . 'under about 20 words) and avoid numerals, abbreviations and symbols that can be said in more '
+                    . 'than one way (write "seven thirty", not "7:30"). Plain text only. 6 to 12 turns works well.',
+                'example' => '["A) Good morning. What can I get you?", "B) A large coffee, please.", '
+                    . '"A) Anything to eat?", "B) Yes, a blueberry muffin."]',
+            ],
+            'studentrole' => [
+                'description' => 'The part the learner speaks. A TTS voice speaks the other part.',
+                'options' => [
+                    ['value' => (string) self::ROLE_A, 'meaning' => 'The learner plays A'],
+                    ['value' => (string) self::ROLE_B, 'meaning' => 'The learner plays B (default)'],
+                    ['value' => (string) self::ROLE_CHOOSE, 'meaning' => 'The learner chooses a part on the start screen'],
+                ],
+            ],
+            'labela' => [
+                'description' => 'Optional name for part A shown in the chat and on the start screen, e.g. "Waiter". '
+                    . 'Leave empty to show "A". Write it in the lesson language.',
+                'example' => 'Waiter',
+            ],
+            'labelb' => [
+                'description' => 'Optional name for part B, e.g. "Customer". Leave empty to show "B".',
+                'example' => 'Customer',
+            ],
+            'voicea' => [
+                'description' => 'The TTS voice for part A. ' . $voicenote,
+                'example' => 'auto',
+            ],
+            'voiceb' => [
+                'description' => 'The TTS voice for part B. ' . $voicenote,
+                'example' => 'auto',
+            ],
+            'voiceopt' => [
+                'description' => 'Reading speed of the TTS voices.',
+                'options' => [
+                    ['value' => 'normal', 'meaning' => 'Normal speed (default; any unrecognised value also maps to normal)'],
+                    ['value' => 'slow', 'meaning' => 'Slow reading speed'],
+                    ['value' => 'veryslow', 'meaning' => 'Very slow reading speed'],
+                ],
+            ],
+            'checkmode' => [
+                'description' => 'How the learner\'s lines are checked. Either way the grade is the share of their '
+                    . 'lines they finished. Use self check for a lesson language without speech recognition support.',
+                'options' => [
+                    ['value' => (string) self::CHECK_AUTO, 'meaning' => 'Auto check: speech recognition must match '
+                        . 'each line before the conversation moves on (default)'],
+                    ['value' => (string) self::CHECK_SELF, 'meaning' => 'Self check: each line is only recorded and '
+                        . 'always accepted; the learner can play it back and redo it'],
+                ],
+            ],
+            'prompthelp' => [
+                'description' => 'How much of the learner\'s next line is shown before they say it. The full words '
+                    . 'show once it is said. Initials or hidden make it a memory exercise, e.g. for a second '
+                    . 'conversation item on the same dialog.',
+                'options' => [
+                    ['value' => (string) self::PROMPT_FULL, 'meaning' => 'The whole line (default)'],
+                    ['value' => (string) self::PROMPT_INITIALS, 'meaning' => 'The first letter of each word only'],
+                    ['value' => (string) self::PROMPT_HIDDEN, 'meaning' => 'Hidden'],
+                ],
+            ],
+            'promptlook' => [
+                'description' => 'How the waiting prompt for the learner\'s next line looks.',
+                'options' => [
+                    ['value' => (string) self::LOOK_DOTTED, 'meaning' => 'Grey text in a dashed box (default)'],
+                    ['value' => (string) self::LOOK_GREY, 'meaning' => 'Grey text only'],
+                ],
+            ],
+            'alternates' => [
+                'description' => 'Optional tuning for auto check speech recognition: acceptable alternative '
+                    . 'transcriptions for specific words. An array of strings, one word set per entry in the format '
+                    . 'word|alternate1|alternate2, e.g. "muffin|muffins".',
+                'example' => '["muffin|muffins"]',
+            ],
+        ];
+        foreach ($ownfields as $jsonname => $overlay) {
+            $fields[$jsonname] = static::aigen_seed_field_spec($jsonname, $overlay);
+        }
+
+        $fields['filesid'] = [
+            'jsonname' => 'filesid',
+            'type' => 'int',
+            'required' => false,
+            'default' => '',
+            'description' => 'Links this item to its entry in the top level "files" (or "fileprompts") object of the '
+                . 'payload. Only needed for a scene picture.',
+            'example' => '1',
+        ];
+
+        return [
+            'usage' => 'Compose one item per dialog. The dialog is fixed text: write it yourself (or take it from '
+                . 'the teacher\'s material), in the lesson language and at the learner level. All audio is TTS, '
+                . 'generated from the dialog and the two voices, so no audio files are needed. A scene picture '
+                . 'behind the chat is optional: to have the server draw one, give the item a filesid and add a '
+                . '"fileprompts" entry for the ' . self::SCENE_FILEAREA . ' file area, e.g. '
+                . '{"fileprompts": {"1": {"' . self::SCENE_FILEAREA . '": {"scene.png": "The inside of a small, '
+                . 'busy coffee shop with a counter and pastries"}}}}. Describe a place, with no text in the picture.',
+            'fields' => array_values($fields),
+            'fileareas' => [
+                [
+                    'filearea' => self::SCENE_FILEAREA,
+                    'description' => 'Optional scene picture shown behind the chat, to set the place: a cafe, a '
+                        . 'classroom, an office. Only one picture is used.',
+                    'filenames' => 'One file with an image extension, e.g. "scene.png" (.jpg is also fine).',
+                ],
+            ],
+            'example' => [
+                'items' => [
+                    [
+                        'type' => 'conversation',
+                        'name' => 'At the cafe',
+                        'instructions' => 'You are the customer. Say your lines.',
+                        'text' => 'Order a drink and a snack.',
+                        'dialog' => [
+                            'A) Good morning. What can I get you?',
+                            'B) A large coffee, please.',
+                            'A) Would you like anything to eat?',
+                            'B) Yes, a blueberry muffin, please.',
+                            'A) That is five dollars, please.',
+                            'B) Here you are. Thank you.',
+                        ],
+                        'studentrole' => (string) self::ROLE_B,
+                        'labela' => 'Waiter',
+                        'labelb' => 'Customer',
+                        'voicea' => 'auto',
+                        'voiceb' => 'auto',
+                        'checkmode' => (string) self::CHECK_AUTO,
+                        'prompthelp' => (string) self::PROMPT_FULL,
+                        'filesid' => 1,
+                    ],
+                ],
+                'fileprompts' => [
+                    '1' => [
+                        self::SCENE_FILEAREA => [
+                            'scene.png' => 'The inside of a small, busy coffee shop with a counter and pastries',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * The prompt for generating this item from a lesson template.
+     *
+     * @param array $itemtemplate the item template
+     * @param string $generatemethod generate, extract or reuse
+     * @return string
+     */
+    public static function aigen_fetch_prompt($itemtemplate, $generatemethod) {
+        $format = 'Return the dialog as a 1 dimensional array of strings, one turn per entry. Start every entry '
+            . 'with "A) " or "B) " for the speaker, and give both speakers lines. Write 8 short spoken turns '
+            . '(one or two sentences each), with numbers written as words. ';
+        switch ($generatemethod) {
+            case 'extract':
+                return 'Write a two-person dialog in {language} suitable for {level} level learners, based on the '
+                    . 'following text: [{text}]. ' . $format;
+
+            case 'reuse':
+                // Reuse the existing data, so the AI is not called.
+                return '';
+
+            case 'generate':
+            default:
+                return 'Write a two-person dialog in {language} suitable for {level} level learners on the topic '
+                    . 'of: [{topic}]. ' . $format;
+        }
     }
 
     /**

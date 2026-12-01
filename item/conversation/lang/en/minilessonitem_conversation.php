@@ -40,6 +40,8 @@ $string['dialog_help'] = 'Write one turn per line. Start each line with A) or B)
 
 A) Hi! What can I get for you today?
 B) Could I have a large latte, please?';
+$string['error:badoption'] = 'The value {$a->value} is not allowed. Use one of: {$a->allowed}.';
+$string['error:dialogprefix'] = 'Start each line with A) or B). This item has only two parts and no sound effects, so this line cannot be used: {$a}';
 $string['error:dialogspeakers'] = 'The conversation needs lines for both A) and B).';
 $string['great'] = 'Well done!';
 $string['hearit'] = 'Hear it';
@@ -87,6 +89,7 @@ $string['summaryself'] = '{$a} lines recorded. You can redo any line.';
 $string['tryagain'] = 'Almost. Say the line again.';
 $string['voicea'] = 'Voice for A';
 $string['voiceb'] = 'Voice for B';
+$string['warning:samevoice'] = 'Both parts use the same voice ({$a}). Choose two different voices so that the speakers are easy to tell apart.';
 $string['youare'] = 'You are {$a}';
 $string['yourline'] = 'Your line';
 $string['yourturn'] = 'Your turn. Press the microphone and say your line.';
