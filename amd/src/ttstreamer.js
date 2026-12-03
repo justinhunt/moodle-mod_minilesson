@@ -34,6 +34,12 @@ define(['jquery', 'core/log'], function ($, log) {
         //turn slots left free after a generation, for a turn the old socket starts while it is flushing.
         turngap: 5,
 
+        //the AssemblyAI streaming model. It handles all of streaminglanguages below.
+        speechmodel: 'universal-3-6-pro',
+        //languages the streaming model supports, as AssemblyAI codes
+        streaminglanguages: ['af', 'ar', 'yue', 'ca', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'gl', 'de', 'he', 'hi', 'it',
+            'ja', 'ko', 'zh', 'mr', 'no', 'nn', 'fa', 'pt', 'ro', 'ru', 'es', 'sv', 'tr', 'ur', 'vi', 'xh', 'zu'],
+
         //for making multiple instances
         clone: function () {
             return $.extend(true, {}, this);
@@ -50,6 +56,19 @@ define(['jquery', 'core/log'], function ($, log) {
             this.generation = null;
             this.epoch++;
             this.preparesocket();
+        },
+
+        /*
+        * Turn a lesson language (e.g. "no-NO") into the AssemblyAI code for it (e.g. "no").
+        * Returns false when the streaming model does not support the language.
+         */
+        fetchlanguagecode: function (lang) {
+            var code = (lang || '').split('-')[0].toLowerCase();
+            // Norwegian Bokmal is "no" to AssemblyAI
+            if (code === 'nb') {
+                code = 'no';
+            }
+            return this.streaminglanguages.indexOf(code) > -1 ? code : false;
         },
 
         /*
@@ -89,20 +108,19 @@ define(['jquery', 'core/log'], function ($, log) {
                     basehost = 'wss://streaming.assemblyai.com';
             }
 
-            // First two chars of lang code
-            // Assembly AI is english or autodetect ... urgh
-            var themodel = "universal-streaming-english";
-            var shortlang = this.lang.slice(0, 2);
-            switch (shortlang) {
-                case "en":
-                    themodel = "universal-streaming-english";
-                    break;
-                default:
-                    themodel = "universal-streaming-multilingual";
+            var query = 'sample_rate=16000&encoding=pcm_s16le&speech_model=' + this.speechmodel;
+            // Steer the model towards the lesson language. With no code it guesses among the languages it knows.
+            var langcode = this.fetchlanguagecode(this.lang);
+            if (langcode) {
+                query += '&language_codes=' + encodeURIComponent(JSON.stringify([langcode]));
             }
-
-            var query = 'sample_rate=16000&encoding=pcm_s16le&speech_model=' + themodel + '&token=' + this.speechtoken;
-            //encodeURIComponent(this.speechtoken);
+            // Words to listen for. Left empty on purpose: open transcription must transcribe what was said,
+            // and key terms would pull it towards the expected text (guided). Ready for guided use later.
+            var keyterms = [];
+            if (keyterms.length > 0) {
+                query += '&keyterms_prompt=' + encodeURIComponent(JSON.stringify(keyterms));
+            }
+            query += '&token=' + this.speechtoken;
             var url = `${basehost}/v3/ws?${query}`;
             this.ready = false;
             this.socket = new WebSocket(url);

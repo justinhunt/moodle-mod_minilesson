@@ -31,6 +31,10 @@ define(['jquery', 'core/log'], function ($, log) {
             this.region = speechregion;
             this.audiohelper = theaudiohelper;
             this.lang = theaudiohelper.therecorder.lang;
+            // Azure has no "no-NO" locale, only Norwegian Bokmal "nb-NO".
+            if (this.lang === 'no-NO') {
+                this.lang = 'nb-NO';
+            }
             this.sentHeader = false; // Track if WAV header was sent
             // If region starts with "china" set aipdomain to azure.cn
             if (this.region.startsWith('china')) {
