@@ -249,7 +249,9 @@ class ttsaudio extends MoodleQuickForm_group
             $btncontext = ['uniqid' => $uniqid];
             $btncontext['ttsautoplay'] = 0;
             $btncontext['ttsoption'] = 0;
-            $btncontext['ttsaudio'] = constants::M_LANG_SAMPLES[$this->selectedlang];
+            // Languages with no sample sentence of their own use the English one.
+            $btncontext['ttsaudio'] = constants::M_LANG_SAMPLES[$this->selectedlang]
+                ?? constants::M_LANG_SAMPLES[constants::M_LANG_ENUS];
             $btncontext['ttsaudiovoice'] = $this->selectedvoice;
             $btncontext['audiosrc'] = utils::fetch_polly_url(
                 $token,
