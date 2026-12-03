@@ -2944,7 +2944,8 @@ class utils {
     }
 
     // fetch the MP3 URL of the text we want read aloud
-    public static function fetch_polly_url($token, $region, $speaktext, $voiceoption, $voice, $minilessonid = 0) {
+    // $persist = false is for one-off text, such as a chat reply, that is not worth keeping in the cache
+    public static function fetch_polly_url($token, $region, $speaktext, $voiceoption, $voice, $minilessonid = 0, $persist = true) {
         global $USER, $DB;
 
         // Do a little sanity check
@@ -3045,7 +3046,7 @@ class utils {
         } else if ($payloadobject->returnCode === 0) {
             $pollyurl = $payloadobject->returnMessage;
             // if its an S3 URL  then we cache it, yay
-            if (\core_text::strpos($pollyurl, 'pollyfile') > 0) {
+            if ($persist && \core_text::strpos($pollyurl, 'pollyfile') > 0) {
                 // First cache in Moodle Cache
                 $cache->set($key, $pollyurl);
                 // Then cache in minilesson db cache

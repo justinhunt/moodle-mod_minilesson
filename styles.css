@@ -4546,6 +4546,16 @@ span.wrongitem {
 .minilesson_audiochat_box .ml_unique_speakbtncontainer {
   margin: auto;
 }
+.minilesson_audiochat_box .ml_unique_actionbox {
+  margin: 0 auto;
+}
+.minilesson_audiochat_box .ml_unique_actionbox.ml_ac_recorder_disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.minilesson_audiochat_box .ml_unique_timerdisplay {
+  text-align: center;
+}
 .minilesson_audiochat_box .ml_unique_avatarcontainer {
   display: flex;
   justify-content: center;

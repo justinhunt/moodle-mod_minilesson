@@ -140,7 +140,7 @@ class grade_chat extends external_api {
      * @param array $items the transcript items
      * @return string
      */
-    protected static function build_transcript(array $items): string {
+    public static function build_transcript(array $items): string {
         $lines = [];
         foreach ($items as $item) {
             $text = trim(preg_replace('/\s+/u', ' ', $item['text']));

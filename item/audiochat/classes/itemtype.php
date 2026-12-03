@@ -81,6 +81,9 @@ class itemtype extends item {
     /** @var string */
     public const PROVIDER_CLOUDPOODLL = 'cloudpoodll';
 
+    /** @var string a text chat that is spoken: speech recognition, a text AI and a text to speech voice */
+    public const PROVIDER_TEXT = 'text';
+
     /**
      * Default silence, in milliseconds, before the AI decides the student has finished
      * speaking and takes its turn. Used when the admin setting is unset or out of range.
@@ -168,7 +171,7 @@ class itemtype extends item {
      */
     public static function chat_tools_supported(): bool {
         $provider = get_config(constants::M_COMPONENT, 'provider') ?: self::PROVIDER_CLOUDPOODLL;
-        if ($provider == self::PROVIDER_OPENAI) {
+        if ($provider == self::PROVIDER_OPENAI || $provider == self::PROVIDER_TEXT) {
             return true;
         }
         return self::get_geminilivemodel() !== self::GEMINI_EXTENDEDTHINKING_MODEL;
@@ -359,6 +362,9 @@ class itemtype extends item {
         } else if ($provider == self::PROVIDER_CLOUDPOODLL) {
             $testitem->provider = get_string('cloudpoodll', self::get_component());
             $testitem->canchat = true;
+        } else if ($provider == self::PROVIDER_TEXT) {
+            $testitem->provider = get_string('textchat', self::get_component());
+            $testitem->canchat = true;
         } else {
             $testitem->provider = get_string('unknown', self::get_component());
             $testitem->canchat = false;
@@ -441,6 +447,12 @@ class itemtype extends item {
         // AI Voice.
         $testitem->audiochat_voice = $this->itemrecord->{self::VOICE};
 
+        // A text chat needs the speech recogniser and a text to speech voice, and builds the AI's
+        // instructions on the server each turn, so they do not go to the browser.
+        if ($provider == self::PROVIDER_TEXT) {
+            $testitem = $this->export_text_chat($testitem);
+        }
+
         $testitem->totalmarks = $this->itemrecord->{constants::TOTALMARKS};
         if ($this->itemrecord->{constants::TARGETWORDCOUNT} > 0) {
             $testitem->targetwordcount = $this->itemrecord->{constants::TARGETWORDCOUNT};
@@ -477,6 +489,69 @@ class itemtype extends item {
         )->out(false);
 
         return $testitem;
+    }
+
+    /**
+     * Add what a text chat needs: the speech recogniser's details and the text to speech voice.
+     *
+     * @param stdClass $testitem the item data so far
+     * @return stdClass
+     */
+    protected function export_text_chat(stdClass $testitem): stdClass {
+        $testitem->audiochatinstructions = '';
+        $testitem->chattools = [];
+        $testitem->ttsvoice = textchat::resolve_voice(
+            $this->itemrecord->{self::VOICE},
+            $this->moduleinstance->ttslanguage,
+            $this->region
+        );
+
+        // Where it can, the browser fetches the voice straight from Azure, with a short lived token.
+        $testitem->ttsdirectvoice = textchat::resolve_direct_voice(
+            $this->itemrecord->{self::VOICE},
+            $this->moduleinstance->ttslanguage
+        );
+        $directtts = $testitem->ttsdirectvoice !== '' ? textchat::fetch_direct_tts($this->region) : null;
+        $testitem->ttstoken = $directtts['token'] ?? '';
+        $testitem->ttsregion = $directtts['region'] ?? '';
+        $testitem->ttslanguage = $this->moduleinstance->ttslanguage;
+
+        // The streaming speech recogniser, as free speaking uses it.
+        $tokenobject = utils::fetch_streaming_token($this->moduleinstance->region);
+        if ($tokenobject) {
+            $testitem->speechtoken = $tokenobject->token;
+            $testitem->speechtokenregion = $tokenobject->region;
+            $testitem->speechtokenvalidseconds = $tokenobject->validseconds;
+            $testitem->speechtokentype = $tokenobject->tokentype;
+        } else {
+            $testitem->speechtoken = false;
+            $testitem->speechtokenregion = '';
+            $testitem->speechtokenvalidseconds = 0;
+            $testitem->speechtokentype = '';
+        }
+        if (get_config(constants::M_COMPONENT, 'alternatestreaming')) {
+            $testitem->forcestreaming = true;
+        }
+
+        // The recorder. Its time limit is for one turn, so a microphone left on does not run for ever.
+        return $this->set_cloudpoodll_details($testitem, textchat::MAX_TURN_SECONDS);
+    }
+
+    /**
+     * The AI's instructions for the chat, with every placeholder filled in.
+     *
+     * @return string
+     */
+    public function fetch_chat_instructions(): string {
+        $instructions = (string) $this->itemrecord->{self::INSTRUCTIONS};
+        if (trim($instructions) === '') {
+            $instructions = get_string('audiochat:instructionsprompt_dec1', constants::M_COMPONENT);
+        }
+        $instructions = $this->fill_placeholders($instructions, $this->fetch_student_native_language());
+        if (strpos($instructions, '{student submission}') !== false) {
+            $instructions = str_replace('{student submission}', (string) $this->fetch_student_submission(), $instructions);
+        }
+        return $instructions;
     }
 
     /**

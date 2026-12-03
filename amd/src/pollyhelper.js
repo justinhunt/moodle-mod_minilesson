@@ -24,9 +24,10 @@ define(['core/log', 'core/ajax'], function (log, Ajax) {
          * @param {string} speaktext the text to read aloud
          * @param {number|string} voiceoption 0 normal, 1 slow, 2 very slow, 3 ssml
          * @param {string} voice the TTS voice name
+         * @param {boolean} nopersist true for one-off text, such as a chat reply, that should not be cached
          * @return {Promise<string>} resolves with the audio URL
          */
-        fetch_polly_url: function (speaktext, voiceoption, voice) {
+        fetch_polly_url: function (speaktext, voiceoption, voice, nopersist) {
             var that = this;
             return new Promise(function (resolve, reject) {
                 if (!speaktext || !voice) {
@@ -39,7 +40,8 @@ define(['core/log', 'core/ajax'], function (log, Ajax) {
                         cmid: that.cmid,
                         text: speaktext,
                         voiceoption: parseInt(voiceoption, 10) || 0,
-                        voice: voice
+                        voice: voice,
+                        persist: !nopersist
                     }
                 }])[0].then(function (response) {
                     if (response && response.url) {

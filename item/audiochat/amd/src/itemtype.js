@@ -80,8 +80,9 @@ define(
                 return $.extend(true, {}, this);
             },
 
-            init: function (index, itemdata, quizhelper) {
+            init: function (index, itemdata, quizhelper, polly) {
                 var self = this;
+                self.polly = polly;
                 self.itemdata = itemdata;
                 log.debug('itemdata', itemdata);
                 self.quizhelper = quizhelper;
@@ -110,14 +111,17 @@ define(
 
             /**
              * Dynamically load the chat driver for the configured provider.
-             * Defaults to OpenAI when not specified.
+             * Defaults to Gemini when not specified.
              */
             init_driver: function () {
                 var self = this;
                 var provider = self.itemdata.chatprovider || 'gemini';
-                var driverModule = provider === 'gemini'
-                    ? 'minilessonitem_audiochat/chatdriver_gemini'
-                    : 'minilessonitem_audiochat/chatdriver_openai';
+                var drivers = {
+                    gemini: 'minilessonitem_audiochat/chatdriver_gemini',
+                    openai: 'minilessonitem_audiochat/chatdriver_openai',
+                    text: 'minilessonitem_audiochat/chatdriver_text',
+                };
+                var driverModule = drivers[provider] || drivers.openai;
 
                 return new Promise(function (resolve, reject) {
                     require([driverModule], function (driver) {
@@ -127,6 +131,10 @@ define(
                             cmid: self.quizhelper.cmid,
                             audioElement: self.controls.hiddenaudio,
                             autoCreateResponseToggleWrapperElement: self.controls.autocreateresponseToggle,
+                            // Only the text driver uses these: it records with the TT recorder
+                            // and speaks with a text to speech voice.
+                            recorderElement: self.controls.recorderBox,
+                            polly: self.polly,
                             callbacks: self._buildDriverCallbacks(),
                         });
                         resolve();
@@ -470,6 +478,7 @@ define(
                     sessionControls: container.querySelector('.ml_unique_sessioncontrols'),
                     itemtextAfterchatactive: container.querySelector('.itemtext_afterchatactive'),
                     micColumn: container.querySelector('.ml_ac_mic-column'),
+                    recorderBox: container.querySelector('.ml_audiochat_actionbox'),
                 };
                 self.canvasCtx = !self.controls.micWaveformCanvas ? null :
                     self.controls.micWaveformCanvas.getContext("2d");
@@ -498,6 +507,8 @@ define(
             renderUI: function () {
                 var self = this;
                 var autocreate = self.driver ? self.driver.autocreateresponse : false;
+                // A driver that records with the TT recorder: it is shown in place of our mic button.
+                var ownsRecorder = !!(self.driver && self.driver.ownsRecorder);
 
                 // Session Controls.
                 self.controls.startSessionBtn.classList.toggle(
@@ -507,7 +518,10 @@ define(
                 self.controls.cantChatWarning.classList.toggle("hidden", !self.cantChat);
                 self.controls.loadingIndicator.classList.toggle("hidden", !self.isLoading);
                 self.controls.stopSessionBtn.classList.toggle("hidden", !self.isSessionActive);
-                self.controls.micButtonContainer.classList.toggle("hidden", !self.isSessionActive);
+                self.controls.micButtonContainer.classList.toggle("hidden", !self.isSessionActive || ownsRecorder);
+                if (ownsRecorder && self.controls.recorderBox) {
+                    self.controls.recorderBox.classList.toggle("hidden", !self.isSessionActive);
+                }
                 var endScreen = self.isSessionStarted && self.isSessionStopped;
                 self.controls.resultscontainer.classList.toggle(
                     "hidden",
@@ -522,13 +536,14 @@ define(
                     !endScreen && self.itemdata.allowretry
                 );
                 // The cancel button was disabled after ICE-gathering changes made it unreliable.
-                self.controls.autocreateresponseToggle.classList.toggle("hidden", !self.isSessionActive);
+                self.controls.autocreateresponseToggle.classList.toggle("hidden", !self.isSessionActive || ownsRecorder);
                 if (self.controls.micSelect) {
                     var mics = self.controls.micSelect.querySelectorAll('option');
                     var noshowmics = mics.length < 2;
                     self.controls.micSelect.parentElement.classList.toggle(
                         'hidden',
-                        noshowmics || self.isSessionStarted || self.isLoading || self.controls.micSelect.disabled
+                        noshowmics || self.isSessionStarted || self.isLoading || self.controls.micSelect.disabled ||
+                        ownsRecorder
                     );
                 }
 
@@ -552,7 +567,7 @@ define(
                         !(self.isSessionActive || self.isSessionStopped)
                     );
                 }
-                self.controls.micColumn.classList.toggle('hidden', !self.isSessionActive);
+                self.controls.micColumn.classList.toggle('hidden', !self.isSessionActive || ownsRecorder);
 
                 // Render messages from the driver-provided ordered list.
                 var allMessages = [...self.controls.messagesContainer.querySelectorAll('[data-msg-id]')].reduce(

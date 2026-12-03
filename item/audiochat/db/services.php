@@ -33,4 +33,20 @@ $functions = [
         'type' => 'write',
         'ajax' => true,
     ],
+    'minilessonitem_audiochat_chat_turn' => [
+        'classname' => 'minilessonitem_audiochat\\external\\chat_turn',
+        'methodname' => 'execute',
+        'description' => 'Gets the AI\'s next turn in a text audio chat',
+        'capabilities' => 'mod/minilesson:view',
+        'type' => 'read',
+        'ajax' => true,
+    ],
+    'minilessonitem_audiochat_punctuate' => [
+        'classname' => 'minilessonitem_audiochat\\external\\punctuate',
+        'methodname' => 'execute',
+        'description' => 'Adds punctuation to what a student said in a text audio chat',
+        'capabilities' => 'mod/minilesson:view',
+        'type' => 'read',
+        'ajax' => true,
+    ],
 ];

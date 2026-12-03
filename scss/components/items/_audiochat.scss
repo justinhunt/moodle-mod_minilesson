@@ -437,6 +437,20 @@
     margin: auto;
   }
 
+  // The TT recorder, which the text chat provider uses in place of the mic button.
+  .ml_unique_actionbox {
+    margin: 0 auto;
+  }
+
+  .ml_unique_actionbox.ml_ac_recorder_disabled {
+    pointer-events: none;
+    opacity: .5;
+  }
+
+  .ml_unique_timerdisplay {
+    text-align: center;
+  }
+
   .ml_unique_avatarcontainer {
     display: flex;
     justify-content: center;

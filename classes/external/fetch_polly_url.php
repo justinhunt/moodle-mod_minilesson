@@ -61,6 +61,12 @@ class fetch_polly_url extends external_api {
                 0
             ),
             'voice' => new external_value(PARAM_TEXT, 'The TTS voice name'),
+            'persist' => new external_value(
+                PARAM_BOOL,
+                'Keep the audio URL in the cache. False for one-off text such as a chat reply.',
+                VALUE_DEFAULT,
+                true
+            ),
         ]);
     }
 
@@ -71,9 +77,10 @@ class fetch_polly_url extends external_api {
      * @param string $text The text to read aloud.
      * @param int $voiceoption The TTS speed option.
      * @param string $voice The TTS voice name.
+     * @param bool $persist Keep the audio URL in the cache.
      * @return array [url => string] the audio URL, or an empty string when it could not be resolved.
      */
-    public static function execute($cmid, $text, $voiceoption, $voice) {
+    public static function execute($cmid, $text, $voiceoption, $voice, $persist = true) {
         global $DB;
 
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -81,6 +88,7 @@ class fetch_polly_url extends external_api {
             'text' => $text,
             'voiceoption' => $voiceoption,
             'voice' => $voice,
+            'persist' => $persist,
         ]);
 
         $cm = get_coursemodule_from_id(constants::M_MODNAME, $params['cmid'], 0, false, MUST_EXIST);
@@ -115,7 +123,8 @@ class fetch_polly_url extends external_api {
             $text,
             (int) $params['voiceoption'],
             $voice,
-            $moduleinstance->id
+            $moduleinstance->id,
+            $params['persist']
         );
 
         return ['url' => $url ?: ''];

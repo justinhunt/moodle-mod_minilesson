@@ -122,6 +122,13 @@
                                 {{#str}}clicktosend , mod_minilesson{{/str}}
                             </div>
                         </div>
+                        <!-- The recorder of the text chat provider, which takes the place of the mic above -->
+                        <div class="ml_audiochat_actionbox ml_unique_actionbox hidden">
+                            <div class="ml_audiochat_speakbtncontainer ml_unique_speakbtncontainer">
+                                {{> mod_minilesson/ttrecorder}}
+                            </div>
+                            <div class="timerstatus_{{uniqueid}} ml_audiochat_timerdisplay ml_recsession ml_unique_timerdisplay"></div>
+                        </div>
                     </div>
                 </div>
                 <!-- Right buttons column -->
@@ -140,12 +147,6 @@
                         {{#str}}audiochatsessiontryagain, mod_minilesson{{/str}}
                     </button>
                 </div>
-        </div>
-        <div class="ml_audiochat_actionbox ml_unique_actionbox">
-            <div class="ml_audiochat_speakbtncontainer ml_unique_speakbtncontainer">
-                {{> mod_minilesson/ttrecorder}}
-            </div>
-            <div class="timerstatus_{{uniqueid}} ml_audiochat_timerdisplay ml_recsession ml_unique_timerdisplay"></div>
         </div>
     </div>
     </div>
