@@ -3,7 +3,7 @@ Version 1.1.65 (Build 2026120300)
 - Bug fixes for Norwegian and other languages speech recognition
 - New AudioChat provider that will (probably) not be rate limited
 - AI agents (MCP and the assistant) are now told to keep the item text short, and to put passages,
-  emails and other formatted text in a Text Block or Reading Passage. Every item type now offers both.
+  emails and other formatted text in a Text Block or Reading Passage.
 
 Version 1.1.64 (Build 2026113000)
 - Added Conversation item for scripted dialogs
