@@ -73,8 +73,9 @@ class itemtype extends item
             'audiofname', 'audiostoryzoom', 'nativelangchooser',
             'ytid', 'ytstart', 'ytend', 'iframe', 'timelimit', 'layout']);
         $fields['type']['example'] = 'page';
-        $fields['text']['description'] = 'The page content, as HTML or plain text. A page needs at least one piece '
-            . 'of content: text, readingpassage, tts, ttsdialog, ttspassage, ytid, iframe, an uploaded media file or an audio story.';
+        $fields['text']['description'] = 'A short heading or message for the page. Put longer or formatted content '
+            . 'in "readingpassage" or "textarea". A page needs at least one piece of content: text, textarea, '
+            . 'readingpassage, tts, ttsdialog, ttspassage, ytid, iframe, an uploaded media file or an audio story.';
 
         $fields['filesid'] = [
             'jsonname' => 'filesid',
@@ -87,8 +88,10 @@ class itemtype extends item
         ];
 
         return [
-            'usage' => 'Compose one item object per page. Give the page some content: rich text in "text", '
-                . 'spoken audio via the tts fields or a ttsdialog, a listen-while-reading passage via ttspassage, '
+            'usage' => 'Compose one item object per page. Give the page some content: a short heading or message '
+                . 'in "text", a longer text in "readingpassage" (it scrolls) or "textarea" (shown in full, keeps its '
+                . 'layout, e.g. an email or a list), spoken audio via the tts fields or a ttsdialog, '
+                . 'a listen-while-reading passage via ttspassage, '
                 . 'a YouTube clip via ytid, or an uploaded image/audio/video file in the '
                 . constants::MEDIAQUESTION . ' file area. For an audio story (an image slideshow that plays like a '
                 . 'video), put numbered images in the ' . constants::AUDIOSTORY . ' file area, list their entry times '
@@ -118,8 +121,8 @@ class itemtype extends item
                     [
                         'type' => 'page',
                         'name' => 'Welcome',
-                        'text' => '<p>In this lesson you will learn some useful classroom phrases. '
-                            . 'First read the phrases, then practise saying them.</p>',
+                        'text' => 'In this lesson you will learn some useful <b>classroom phrases</b>. '
+                            . 'First read the phrases, then practise saying them.',
                         'tts' => 'Welcome! In this lesson we will practise useful classroom phrases.',
                         'ttsvoice' => 'auto',
                     ],

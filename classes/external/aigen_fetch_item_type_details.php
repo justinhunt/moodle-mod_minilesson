@@ -70,7 +70,7 @@ class aigen_fetch_item_type_details extends external_api {
         // other, both or neither, so it is added whatever the spec turns out to be.
         $guide = $itemtypeclass::aigen_fetch_authoring_guide();
 
-        $spec = $itemtypeclass::aigen_fetch_import_spec();
+        $spec = $itemtypeclass::aigen_fetch_published_import_spec();
         if ($spec === null) {
             $result = [
                 'itemtype' => $params['itemtype'],

@@ -717,6 +717,25 @@ class itemtype extends item {
     }
 
     /**
+     * Speed reading shows "text" as tips on its own introduction screen, not as the centred heading.
+     *
+     * @return bool
+     */
+    protected static function aigen_text_is_heading(): bool {
+        return false;
+    }
+
+    /**
+     * Speed reading uses the text block as its passage and its form offers no other media prompt
+     * but a picture, so the parent must not add "readingpassage" to its spec.
+     *
+     * @return bool
+     */
+    protected static function aigen_offers_text_blocks(): bool {
+        return false;
+    }
+
+    /**
      * The agent-facing import field spec for speedreading. Option meanings mirror the authoring form
      * (see custom_definition in itemform.php); keep the two in sync when changing form options.
      *

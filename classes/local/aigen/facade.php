@@ -322,6 +322,14 @@ class facade {
         dialog. A field name that type does not have is dropped on import and its content is lost, and a field used for
         the wrong kind of content imports cleanly and reads badly.
 
+        "text" IS A HEADING. In almost every item type "text" is shown centred in a larger font above the activity: one
+        or two short sentences, with HTML only to bold, italicise or underline a few words. Never put a reading
+        passage, an email or letter, a dialog, a list, a table or several paragraphs in "text", even when the teacher
+        supplied it as one block. Put a passage longer than a few lines in "readingpassage" (a scrolling box beside the
+        questions) and shorter content with a layout - an email, a notice, a short dialog, a list - in "textarea" (shown
+        in full, left-aligned, layout kept). Keep only the question or task in "text". This applies to every item type
+        that lists those fields, and to changes made with aigen_update_items as much as to new items.
+
         An item carrying a field name its type does not have is rejected outright, naming the field and usually the one
         you meant - read the errors array and resubmit those items.
 

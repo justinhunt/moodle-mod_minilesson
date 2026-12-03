@@ -488,6 +488,90 @@ abstract class item implements \templatable, \renderable {
     }
 
     /**
+     * How the "text" field is displayed, added to every item type's description of it.
+     *
+     * Item types describe "text" for their own purpose ("The writing prompt...", "Optional heading..."),
+     * and a display rule written into the shared catalog was lost each time they did. AI agents then
+     * put a reading passage or a formatted email in it, which shows centred in a large font.
+     */
+    public const AIGEN_TEXT_HEADING_NOTE = 'Display: "text" is shown centred in a larger font, as a heading, so '
+        . 'keep it to one or two short sentences. HTML is allowed only to bold, italicise or underline a few words '
+        . '(<b>, <i>, <u>). Never put a reading passage, an email or letter, a dialog, a list, a table, several '
+        . 'paragraphs, headings or line breaks here: put a passage longer than a few lines in "readingpassage", '
+        . 'and shorter content with a layout (an email, notice, short dialog or list) in "textarea".';
+
+    /**
+     * The fields of the text block media prompts, which every item type shows unless it says otherwise.
+     */
+    private const AIGEN_TEXTBLOCK_FIELDS = ['textarea', 'readingpassage', 'readingpassageglossary',
+        'readingpassageheight', 'readingpassageparanumbers', 'readingpassagemarkall'];
+
+    /**
+     * Whether this item type shows "text" as the centred heading above the activity.
+     *
+     * The default is true. An item type that shows "text" somewhere else, where longer or formatted
+     * text displays well, returns false so the heading note is not added to its spec.
+     *
+     * @return bool
+     */
+    protected static function aigen_text_is_heading(): bool {
+        return true;
+    }
+
+    /**
+     * Whether this item type offers the text block media prompts ("textarea" and "readingpassage").
+     *
+     * The authoring form offers them on every item type, and the import accepts them, so they are
+     * added to every published spec. An item type whose form does not offer them returns false.
+     *
+     * @return bool
+     */
+    protected static function aigen_offers_text_blocks(): bool {
+        return true;
+    }
+
+    /**
+     * The import spec as it is given to AI agents: aigen_fetch_import_spec() plus what the parent
+     * adds to every item type's spec.
+     *
+     * It adds the display rule of "text" (AIGEN_TEXT_HEADING_NOTE) to the item type's description of
+     * that field, and the text block fields (just after "text") when the item type did not list them.
+     * Without them the only place an agent saw for a passage or an email was "text".
+     * Call this, not aigen_fetch_import_spec(), wherever the spec is shown to an agent or a person.
+     *
+     * @return array|null the import spec, or null when this item type has no agent-facing import docs
+     */
+    public static function aigen_fetch_published_import_spec(): ?array {
+        $spec = static::aigen_fetch_import_spec();
+        if ($spec === null) {
+            return null;
+        }
+
+        $fields = [];
+        foreach ($spec['fields'] as $field) {
+            $fields[$field['jsonname']] = $field;
+        }
+
+        if (static::aigen_offers_text_blocks()) {
+            $missing = array_values(array_diff(self::AIGEN_TEXTBLOCK_FIELDS, array_keys($fields)));
+            $added = $missing ? static::aigen_common_import_field_specs($missing) : [];
+            if ($added) {
+                // Put them after "text" (or "instructions"), where an agent choosing between them reads them.
+                $after = isset($fields['text']) ? 'text' : (isset($fields['instructions']) ? 'instructions' : null);
+                $position = $after === null ? count($fields) : array_search($after, array_keys($fields)) + 1;
+                $fields = array_slice($fields, 0, $position, true) + $added + array_slice($fields, $position, null, true);
+            }
+        }
+
+        if (isset($fields['text']) && static::aigen_text_is_heading()) {
+            $fields['text']['description'] = trim($fields['text']['description'] . ' ' . self::AIGEN_TEXT_HEADING_NOTE);
+        }
+
+        $spec['fields'] = array_values($fields);
+        return $spec;
+    }
+
+    /**
      * Long form, agent-facing guidance on authoring the content this item type is built from.
      * Returns null unless the item type has a guide.
      *
@@ -537,11 +621,10 @@ abstract class item implements \templatable, \renderable {
                 'example' => 'Choose the correct answer.',
             ],
             'text' => [
-                'description' => 'The main text of the item, usually the question. It normally renders as a short, '
-                    . 'centered heading-style line above the activity, so keep it to a single line: multi-line '
-                    . 'content such as a two-speaker dialog looks poor centered. For multi-line or dialog content '
-                    . 'use the "textarea" text block instead, where the item type offers it. Its exact role '
-                    . 'depends on the item type (see the item type usage notes).',
+                // How "text" is displayed is added to every item type's description of it, see
+                // aigen_fetch_published_import_spec(), so it is not repeated here.
+                'description' => 'The main text of the item, usually the question. Its exact role depends on the '
+                    . 'item type (see the item type usage notes).',
             ],
             'tts' => [
                 'description' => 'Text read aloud to the learner as a text-to-speech (TTS) audio prompt at the top of the item. '
@@ -609,10 +692,11 @@ abstract class item implements \templatable, \renderable {
                 ],
             ],
             'textarea' => [
-                'description' => 'A rich text content block shown within the item content area, left-aligned with '
-                    . 'line breaks preserved (HTML or plain text). Prefer this over "text" for anything longer than '
-                    . 'a single line - a reading passage, or a dialog with speaker turns - which renders poorly in '
-                    . 'the centered "text" heading.',
+                'description' => 'The text block: rich text (HTML or plain text) shown in full in the item content '
+                    . 'area, left-aligned at normal size, with its paragraphs, line breaks, lists, tables and headings '
+                    . 'kept. Use it for content with a layout or of more than one or two sentences that is not a long '
+                    . 'reading passage: an email, letter, notice, menu, timetable, short dialog or short text. It never '
+                    . 'scrolls, so for a passage longer than a few lines use "readingpassage" instead.',
             ],
             'readingpassage' => [
                 'description' => 'A reading passage (HTML or plain text; blank lines become paragraph breaks) shown in '

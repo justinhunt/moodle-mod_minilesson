@@ -365,10 +365,9 @@ class itemtype extends item {
             'ttsdialoglabela', 'ttsdialoglabelb', 'ttsdialoglabelc', 'ttsdialogvisible',
             'timelimit', 'layout']);
         $fields['type']['example'] = 'multichoice';
-        $fields['text']['description'] = 'The question text, shown as a short centered heading above the answers, '
-            . 'so keep it to a single line. Can be omitted when the question is delivered by the tts audio or '
-            . 'ttsdialog. For multi-line question content such as a two-speaker dialog, put it in "textarea" '
-            . '(the text block) instead, which is left-aligned and preserves line breaks.';
+        $fields['text']['description'] = 'The question, shown above the answers. Can be omitted when the question '
+            . 'is delivered by the tts audio or ttsdialog. A text the question is about (a passage, an email, a '
+            . 'dialog) goes in "readingpassage" or "textarea", with only the question itself here.';
 
         // Multichoice specific fields.
         $ownfields = [
