@@ -123,7 +123,7 @@ $string['allowretry'] = 'Wiederholung erlauben';
 $string['allowretry_desc'] = 'Wenn aktiviert, können Lernende neue Versuche einreichen, falls ihre vorherige Antwort nicht richtig war.';
 $string['alternates'] = 'Alternativen';
 $string['alternatestreaming'] = 'Alternatives Streaming aktivieren';
-$string['alternatestreaming_details'] = 'Streamt aufgenommenes Audio für die offene Transkription. Etwas langsamer als die Standardtranskription des Browsers und funktioniert nur auf Englisch. In der mobilen App unter iOS standardmäßig aktiviert.';
+$string['alternatestreaming_details'] = 'Streamt aufgenommenes Audio für die offene Transkription. Etwas langsamer als die Standardtranskription des Browsers. In der mobilen App unter iOS standardmäßig aktiviert.';
 $string['alternatives_descr'] = 'Lege Vergleichsoptionen für bestimmte Wörter der Textpassage fest. Eine Wortgruppe pro Zeile. z. B. their|there|they\'re Weitere Details findest du in der <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">Dokumentation</a>.';
 $string['anim_fancy'] = 'Aufwendige Animation';
 $string['anim_plain'] = 'Einfache Animation';

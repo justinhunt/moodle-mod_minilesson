@@ -123,7 +123,7 @@ $string['allowretry'] = '允许重试';
 $string['allowretry_desc'] = '如果勾选，当学生上一次的回答不正确时，允许其提交新的作答。';
 $string['alternates'] = '备选答案';
 $string['alternatestreaming'] = '启用备用流式传输';
-$string['alternatestreaming_details'] = '将录制的音频以流式方式发送以进行开放式转写。比默认的浏览器转写略慢，且仅支持英语。在 iOS 移动应用中默认开启。';
+$string['alternatestreaming_details'] = '将录制的音频以流式方式发送以进行开放式转写。比默认的浏览器转写略慢。在 iOS 移动应用中默认开启。';
 $string['alternatives_descr'] = '为篇章中的特定单词指定可接受的匹配项。每行一组，例如 their|there|they\'re。详见<a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">文档</a>。';
 $string['anim_fancy'] = '炫酷动画';
 $string['anim_plain'] = '简单动画';

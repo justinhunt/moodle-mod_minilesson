@@ -123,7 +123,7 @@ $string['allowretry'] = 'Salli uusi yritys';
 $string['allowretry_desc'] = 'Jos valittu, opiskelijat voivat lähettää uusia yrityksiä, jos heidän edellinen vastauksensa ei ollut oikein.';
 $string['alternates'] = 'Vaihtoehdot';
 $string['alternatestreaming'] = 'Ota vaihtoehtoinen suoratoisto käyttöön';
-$string['alternatestreaming_details'] = 'Suoratoistaa nauhoitettua ääntä avointa transkriptiota varten. Hieman hitaampi kuin oletusselaimen transkriptio ja toimii vain englanniksi. Oletuksena päällä iOS-mobiilisovelluksessa.';
+$string['alternatestreaming_details'] = 'Suoratoistaa nauhoitettua ääntä avointa transkriptiota varten. Hieman hitaampi kuin oletusselaimen transkriptio. Oletuksena päällä iOS-mobiilisovelluksessa.';
 $string['alternatives_descr'] = 'Määritä hyväksyttävät vastineet tietyille tekstin sanoille. Yksi sanajoukko riviä kohden, esim. their|there|they\'re. Katso lisätiedot <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">dokumentaatiosta</a>.';
 $string['anim_fancy'] = 'Näyttävä animaatio';
 $string['anim_plain'] = 'Yksinkertainen animaatio';

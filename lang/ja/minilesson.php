@@ -123,7 +123,7 @@ $string['allowretry'] = '再試行を許可';
 $string['allowretry_desc'] = 'オンにすると、前回の回答が正しくなかった場合に、学習者は新しい受験を提出できます。';
 $string['alternates'] = '別解';
 $string['alternatestreaming'] = '代替ストリーミングを有効にする';
-$string['alternatestreaming_details'] = '録音した音声をオープン文字起こし向けにストリーミングします。既定のブラウザー文字起こしより少し遅く、英語のみ対応です。iOS のモバイルアプリでは既定でオンです。';
+$string['alternatestreaming_details'] = '録音した音声をオープン文字起こし向けにストリーミングします。既定のブラウザー文字起こしより少し遅くなります。iOS のモバイルアプリでは既定でオンです。';
 $string['alternatives_descr'] = '本文中の特定の単語に対して一致とみなす候補を指定します。1行につき1組、例：their|there|they\'re。詳しくは<a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">ドキュメント</a>を参照してください。';
 $string['anim_fancy'] = '派手なアニメーション';
 $string['anim_plain'] = 'シンプルなアニメーション';

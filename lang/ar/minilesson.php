@@ -123,7 +123,7 @@ $string['allowretry'] = 'السماح بإعادة المحاولة';
 $string['allowretry_desc'] = 'عند التحديد، يُسمح للطلاب بتقديم محاولات جديدة إذا لم تكن إجابتهم السابقة صحيحة.';
 $string['alternates'] = 'البدائل';
 $string['alternatestreaming'] = 'تفعيل البث البديل';
-$string['alternatestreaming_details'] = 'يبثّ الصوت المسجَّل لإجراء تفريغ نصي مفتوح. أبطأ قليلًا من التفريغ الافتراضي في المتصفح ويعمل بالإنجليزية فقط. يكون مفعّلًا افتراضيًا في تطبيق الجوال على iOS.';
+$string['alternatestreaming_details'] = 'يبثّ الصوت المسجَّل لإجراء تفريغ نصي مفتوح. أبطأ قليلًا من التفريغ الافتراضي في المتصفح. يكون مفعّلًا افتراضيًا في تطبيق الجوال على iOS.';
 $string['alternatives_descr'] = 'حدّد خيارات مطابقة لكلمات معينة في النص. مجموعة كلمات واحدة في كل سطر. مثال: their|there|they\'re راجع <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">الوثائق</a> لمزيد من التفاصيل.';
 $string['anim_fancy'] = 'رسوم متحركة مزخرفة';
 $string['anim_plain'] = 'رسوم متحركة بسيطة';

@@ -123,7 +123,7 @@ $string['allowretry'] = 'Tillad nyt forsøg';
 $string['allowretry_desc'] = 'Hvis markeret, kan eleverne indsende nye forsøg, hvis deres forrige svar ikke var rigtigt.';
 $string['alternates'] = 'Alternativer';
 $string['alternatestreaming'] = 'Aktivér alternativ streaming';
-$string['alternatestreaming_details'] = 'Streamer optaget lyd til åben transskription. Lidt langsommere end standard browsertransskription og virker kun på engelsk. Slået til som standard i mobilappen på iOS.';
+$string['alternatestreaming_details'] = 'Streamer optaget lyd til åben transskription. Lidt langsommere end standard browsertransskription. Slået til som standard i mobilappen på iOS.';
 $string['alternatives_descr'] = 'Angiv matchende muligheder for bestemte ord i teksten. Ét ordsæt pr. linje, f.eks. their|there|they\'re. Se <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">dokumentationen</a> for flere detaljer.';
 $string['anim_fancy'] = 'Avanceret animation';
 $string['anim_plain'] = 'Enkel animation';

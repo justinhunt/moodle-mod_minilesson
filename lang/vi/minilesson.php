@@ -123,7 +123,7 @@ $string['allowretry'] = 'Cho phép thử lại';
 $string['allowretry_desc'] = 'Nếu chọn, học viên được gửi các lần làm mới nếu câu trả lời trước đó chưa đúng.';
 $string['alternates'] = 'Lựa chọn thay thế';
 $string['alternatestreaming'] = 'Bật phát trực tuyến thay thế';
-$string['alternatestreaming_details'] = 'Phát trực tuyến âm thanh đã ghi để chuyển giọng nói thành văn bản mở. Chậm hơn một chút so với chuyển đổi mặc định của trình duyệt và chỉ hoạt động với tiếng Anh. Được bật mặc định trong ứng dụng di động trên iOS.';
+$string['alternatestreaming_details'] = 'Phát trực tuyến âm thanh đã ghi để chuyển giọng nói thành văn bản mở. Chậm hơn một chút so với chuyển đổi mặc định của trình duyệt. Được bật mặc định trong ứng dụng di động trên iOS.';
 $string['alternatives_descr'] = 'Chỉ định các lựa chọn được chấp nhận cho một số từ trong đoạn văn. Mỗi dòng một nhóm từ. Ví dụ: their|there|they\'re Xem <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">tài liệu</a> để biết thêm chi tiết.';
 $string['anim_fancy'] = 'Hoạt ảnh cầu kỳ';
 $string['anim_plain'] = 'Hoạt ảnh đơn giản';

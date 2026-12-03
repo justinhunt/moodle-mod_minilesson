@@ -123,7 +123,7 @@ $string['allowretry'] = '재시도 허용';
 $string['allowretry_desc'] = '체크하면 이전 답이 틀렸을 때 학생이 새 시도를 제출할 수 있어요.';
 $string['alternates'] = '대체어';
 $string['alternatestreaming'] = '대체 스트리밍 사용';
-$string['alternatestreaming_details'] = '녹음된 오디오를 스트리밍하여 개방형 음성 인식을 해요. 기본 브라우저 음성 인식보다 약간 느리고 영어에서만 작동해요. iOS 모바일 앱에서는 기본으로 켜져 있어요.';
+$string['alternatestreaming_details'] = '녹음된 오디오를 스트리밍하여 개방형 음성 인식을 해요. 기본 브라우저 음성 인식보다 약간 느려요. iOS 모바일 앱에서는 기본으로 켜져 있어요.';
 $string['alternatives_descr'] = '특정 지문 단어에 대해 정답으로 인정할 대체 단어를 지정하세요. 한 줄에 단어 묶음 하나. 예: their|there|they\'re 자세한 내용은 <a href="https://support.poodll.com/support/solutions/articles/19000096937-tuning-your-read-aloud-activity">문서</a>를 참고하세요.';
 $string['anim_fancy'] = '화려한 애니메이션';
 $string['anim_plain'] = '단순한 애니메이션';
