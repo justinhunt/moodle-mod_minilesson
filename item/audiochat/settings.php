@@ -40,12 +40,12 @@ $settings->add(
         constants::M_COMPONENT . "/provider",
         get_string('provider', 'minilessonitem_audiochat'),
         get_string('provider_details', 'minilessonitem_audiochat'),
-        itemtype::PROVIDER_CLOUDPOODLL,
+        itemtype::PROVIDER_TEXT,
         [
-            itemtype::PROVIDER_OPENAI => get_string('openai', 'minilessonitem_audiochat'),
-            itemtype::PROVIDER_GEMINI => get_string('gemini', 'minilessonitem_audiochat'),
-            itemtype::PROVIDER_CLOUDPOODLL => get_string('cloudpoodll', 'minilessonitem_audiochat'),
-            itemtype::PROVIDER_TEXT => get_string('textchat', 'minilessonitem_audiochat'),
+            itemtype::PROVIDER_OPENAI => get_string('openai_byok', 'minilessonitem_audiochat'),
+            itemtype::PROVIDER_GEMINI => get_string('gemini_byok', 'minilessonitem_audiochat'),
+            itemtype::PROVIDER_CLOUDPOODLL => get_string('cloudpoodllaudiochat', 'minilessonitem_audiochat'),
+            itemtype::PROVIDER_TEXT => get_string('cloudpoodllhybridchat', 'minilessonitem_audiochat'),
         ]
     )
 );

@@ -35,7 +35,7 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
 
     var INPUT_SAMPLE_RATE = 16000;
     var OUTPUT_SAMPLE_RATE = 24000;
-    var DEFAULT_MODEL = 'gemini-3.1-flash-live-preview';
+    var DEFAULT_MODEL = 'gemini-4-live';
 
     // How the boundaries of a user turn are decided. The server reports which mode it
     // baked into the ephemeral token, because the Constrained endpoint honours the

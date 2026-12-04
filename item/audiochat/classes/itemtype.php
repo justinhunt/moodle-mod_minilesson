@@ -93,7 +93,7 @@ class itemtype extends item {
     public const DEFAULT_SILENCEDURATION = 3500;
 
     /** @var string Gemini Live model used unless an admin picks another. */
-    public const DEFAULT_GEMINILIVEMODEL = 'gemini-3.1-flash-live-preview';
+    public const DEFAULT_GEMINILIVEMODEL = 'gemini-4-live';
 
     /** @var int Shortest silence an admin may configure. */
     public const MIN_SILENCEDURATION = 500;
@@ -143,6 +143,7 @@ class itemtype extends item {
             'gemini-3.1-flash-live-preview' => 'Gemini 3.1 Flash Live (preview)',
             'gemini-3.8-live' => 'Gemini 3.8 Live',
             'gemini-3.8-live-extended-thinking' => 'Gemini 3.8 Live Extended Thinking',
+            'gemini-4-live' => 'Gemini 4 Live',
         ];
     }
 
@@ -363,7 +364,7 @@ class itemtype extends item {
             $testitem->provider = get_string('cloudpoodll', self::get_component());
             $testitem->canchat = true;
         } else if ($provider == self::PROVIDER_TEXT) {
-            $testitem->provider = get_string('textchat', self::get_component());
+            $testitem->provider = get_string('cloudpoodllhybridchat', self::get_component());
             $testitem->canchat = true;
         } else {
             $testitem->provider = get_string('unknown', self::get_component());
