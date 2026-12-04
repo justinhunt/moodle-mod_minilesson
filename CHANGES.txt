@@ -4,6 +4,7 @@ Version 1.1.65 (Build 2026120300)
 - New AudioChat provider that will (probably) not be rate limited
 - AI agents (MCP and the assistant) are now told to keep the item text short, and to put passages,
   emails and other formatted text in a Text Block or Reading Passage.
+- Fixed race condition on the 'finish' button on Moodle 5.3 (and in some cases on earlier versions)
 
 Version 1.1.64 (Build 2026113000)
 - Added Conversation item for scripted dialogs

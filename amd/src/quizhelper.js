@@ -1,10 +1,11 @@
 define(
-    ['jquery', 'core/log', 'mod_minilesson/definitions', 'core/ajax',],
+    ['jquery', 'core/log', 'mod_minilesson/definitions', 'core/ajax', 'core/notification'],
     function (
         $,
         log,
         def,
         Ajax,
+        notification
     ) {
         "use strict"; // jshint ;_;
 
@@ -200,10 +201,8 @@ define(
                     return;
                 }
 
-                //post grade
-                // log.debug("reporting step grade");
-                dd.report_step_grade(stepdata);
-                // log.debug("reported step grade");
+                // Post the grade. The save runs in the background, so keep its promise.
+                var saved = dd.report_step_grade(stepdata);
 
                 //show next question or End Screen
                 if (dd.quizdata.length > currentquizdataindex + 1) {
@@ -217,15 +216,18 @@ define(
 
                     dd.showStep($("#" + nextitem.uniqueid + "_container"), nextindex);
                 } else {
-                    //just reload and re-fetch all the data to display
-                    $(".minilesson_nextbutton").prop("disabled", true);
-                    window.location.href = dd.activityurl;
-                    /*
-                    setTimeout(function () {
-                    log.debug("forwarding to finished page");
-                    window.location.href=dd.activityurl;
-                    }, 500);
-                    */
+                    // Reload to show the finish page, but only once the last step is saved.
+                    // Leaving earlier can cancel the save, or load the page before the step is stored.
+                    var $nextbuttons = $(".minilesson_nextbutton");
+                    $nextbuttons.prop("disabled", true);
+                    saved.then(function () {
+                        window.location.href = dd.activityurl;
+                        return true;
+                    }).catch(function (ex) {
+                        // Not saved. Stay on the item so the learner can press the button again.
+                        $nextbuttons.prop("disabled", false);
+                        notification.exception(ex);
+                    });
 
                     return;
 
@@ -277,19 +279,35 @@ define(
                     step.index = this.retryindex;
                 }
 
-                //store results locally
+                // Store results locally. A step sent again (after a failed save) replaces the earlier one.
+                this.stepresults = this.stepresults.filter(function (e) {
+                    return e.index !== step.index;
+                });
                 this.stepresults.push(step);
 
-                //push results to server
-                var isasync = false;
-                var ret = Ajax.call([{
-                    methodname: 'mod_minilesson_report_step_grade',
-                    args: {
-                        cmid: dd.cmid,
-                        step: JSON.stringify(step),
-                    },
-                }], isasync)[0];
-                log.debug("report_step_grade success: " + ret);
+                // Push results to the server. Try once more if it fails, as mobile connections drop requests.
+                var send = function () {
+                    return Ajax.call([{
+                        methodname: 'mod_minilesson_report_step_grade',
+                        args: {
+                            cmid: dd.cmid,
+                            step: JSON.stringify(step),
+                        },
+                    }])[0];
+                };
+                return new Promise(function (resolve, reject) {
+                    var done = function (ret) {
+                        if (ret) {
+                            resolve(ret);
+                        } else {
+                            reject(new Error('report_step_grade: the step was not saved'));
+                        }
+                    };
+                    send().then(done).catch(function () {
+                        log.debug("report_step_grade failed, trying again");
+                        send().then(done).catch(reject);
+                    });
+                });
 
             },
 
