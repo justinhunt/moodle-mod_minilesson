@@ -1,10 +1,13 @@
-Version 1.1.65 (Build 2026120300)
+Version 1.1.65 (Build 2026120400)
 - Conversation items now support MCP and import via json.
 - Bug fixes for Norwegian and other languages speech recognition
 - New AudioChat provider that will (probably) not be rate limited
 - AI agents (MCP and the assistant) are now told to keep the item text short, and to put passages,
   emails and other formatted text in a Text Block or Reading Passage.
 - Fixed race condition on the 'finish' button on Moodle 5.3 (and in some cases on earlier versions)
+- Fixed the "Reading and Speaking (upload story and keywords)" AI template stopping at the Free Speaking item.
+- An AI generation job that stops on an unexpected error now shows as failed, with the error.
+  Before, it stayed "In progress". Old jobs stuck like this are marked as failed on upgrade.
 
 Version 1.1.64 (Build 2026113000)
 - Added Conversation item for scripted dialogs

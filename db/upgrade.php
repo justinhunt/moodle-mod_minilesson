@@ -1739,5 +1739,44 @@ function xmldb_minilesson_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026113000, 'minilesson');
     }
 
+    if ($oldversion < 2026120400) {
+        // AI generation jobs that stopped on an unexpected error were left "in progress" for ever.
+        // Mark as failed the ones that have not moved for a day and have no task left to run them.
+        $live = [];
+        $attemptsfield = new xmldb_field('attemptsavailable');
+        $hasattempts = $dbman->field_exists(new xmldb_table('task_adhoc'), $attemptsfield);
+        $tasks = $DB->get_records('task_adhoc', ['classname' => '\\mod_minilesson\\task\\process_aigen']);
+        foreach ($tasks as $task) {
+            // A task that has used up its attempts stays in the table, but is never run again.
+            if ($hasattempts && $task->attemptsavailable !== null && $task->attemptsavailable <= 0) {
+                continue;
+            }
+            $customdata = json_decode($task->customdata ?? '');
+            if (!empty($customdata->usageid)) {
+                $live[$customdata->usageid] = true;
+            }
+        }
+        $stalled = $DB->get_records_select(
+            constants::M_TEMPL_USAGES_TABLE,
+            '(progress IS NULL OR (progress <> 1 AND progress <> -1)) AND COALESCE(timemodified, timecreated) < :cutoff',
+            ['cutoff' => time() - DAYSECS],
+            '',
+            'id, error'
+        );
+        foreach ($stalled as $usage) {
+            if (isset($live[$usage->id])) {
+                continue;
+            }
+            $usage->progress = -1;
+            if (empty($usage->error)) {
+                $usage->error = get_string('error:aigenstalled', constants::M_COMPONENT);
+            }
+            $DB->update_record(constants::M_TEMPL_USAGES_TABLE, $usage);
+        }
+
+        // Minilesson savepoint reached.
+        upgrade_mod_savepoint(true, 2026120400, 'minilesson');
+    }
+
     return true;
 }
