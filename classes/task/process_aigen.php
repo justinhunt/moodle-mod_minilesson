@@ -116,37 +116,79 @@ class process_aigen extends adhoc_task {
                 mtrace('Error: --> ' . json_encode(get_exception_info($e)));
                 $DB->update_record(constants::M_TEMPL_USAGES_TABLE, $usage);
                 return;
+            } catch (\Throwable $e) {
+                $this->fail_usage($usage, $e);
+                return;
             }
 
             // Do the import.
-            $theimport = new import($moduleinstance, $modulecontext, $course, $cm);
-            $theimport->set_reader($importdata, true);
-            $results = $theimport->import_process();
-            mtrace("mod_minilesson aigen: imported {$results->imported} of {$results->total} items");
-            $errormessages = [];
-            foreach ($results->errors as $importerror) {
-                mtrace("mod_minilesson aigen: item {$importerror->itemnum} ({$importerror->type}) failed: "
-                    . $importerror->message);
-                $errormessages[] = "item {$importerror->itemnum} ({$importerror->type}): {$importerror->message}";
+            try {
+                $this->import_and_finish($usage, $importdata, $moduleinstance, $modulecontext, $course, $cm, $progressbar);
+            } catch (\Throwable $e) {
+                $this->fail_usage($usage, $e);
             }
-            // Record rejected items on the usage, so that the caller polling the job status is told
-            // which items did not make it and why. Without this a job whose items were all rejected
-            // still reports as completed, and only the cron log says otherwise.
-            if (!empty($errormessages)) {
-                $usage->error = get_string(
-                    'error:aigenitemsrejected',
-                    constants::M_COMPONENT,
-                    (object) [
-                        'failed' => count($errormessages),
-                        'total' => $results->total,
-                        'messages' => implode('; ', $errormessages),
-                    ]
-                );
-                $DB->update_record(constants::M_TEMPL_USAGES_TABLE, $usage);
-            }
-
-            // Complete Progress bar.
-            $progressbar->end_progress();
         }
+    }
+
+    /**
+     * Import the generated items into the lesson and close the job.
+     *
+     * @param \stdClass $usage The template usage (job) record.
+     * @param \stdClass $importdata The generated import data.
+     * @param \stdClass $moduleinstance The lesson.
+     * @param \context_module $modulecontext The lesson's context.
+     * @param \stdClass $course The course.
+     * @param \stdClass $cm The course module.
+     * @param db_updater $progressbar The job's progress bar.
+     */
+    private function import_and_finish($usage, $importdata, $moduleinstance, $modulecontext, $course, $cm, $progressbar) {
+        global $DB;
+        $theimport = new import($moduleinstance, $modulecontext, $course, $cm);
+        $theimport->set_reader($importdata, true);
+        $results = $theimport->import_process();
+        mtrace("mod_minilesson aigen: imported {$results->imported} of {$results->total} items");
+        $errormessages = [];
+        foreach ($results->errors as $importerror) {
+            mtrace("mod_minilesson aigen: item {$importerror->itemnum} ({$importerror->type}) failed: "
+                . $importerror->message);
+            $errormessages[] = "item {$importerror->itemnum} ({$importerror->type}): {$importerror->message}";
+        }
+        // Record rejected items on the usage, so that the caller polling the job status is told
+        // which items did not make it and why. Without this a job whose items were all rejected
+        // still reports as completed, and only the cron log says otherwise.
+        if (!empty($errormessages)) {
+            $usage->error = get_string(
+                'error:aigenitemsrejected',
+                constants::M_COMPONENT,
+                (object) [
+                    'failed' => count($errormessages),
+                    'total' => $results->total,
+                    'messages' => implode('; ', $errormessages),
+                ]
+            );
+            $DB->update_record(constants::M_TEMPL_USAGES_TABLE, $usage);
+        }
+
+        // Complete Progress bar.
+        $progressbar->end_progress();
+    }
+
+    /**
+     * Mark a job as failed after an error that generation did not expect. Without this the error
+     * only reaches the task log: the job stays "in progress" with no message, and the task is run
+     * again and again though the same error will come back each time.
+     *
+     * @param \stdClass $usage The template usage (job) record.
+     * @param \Throwable $e The error.
+     */
+    private function fail_usage($usage, \Throwable $e) {
+        global $DB;
+        mtrace('Error: --> ' . json_encode(get_exception_info($e)));
+        $failed = new \stdClass();
+        $failed->id = $usage->id;
+        $failed->progress = -1;
+        $failed->error = get_string('error:aigenunexpected', constants::M_COMPONENT, $e->getMessage());
+        $failed->timemodified = time();
+        $DB->update_record(constants::M_TEMPL_USAGES_TABLE, $failed);
     }
 }

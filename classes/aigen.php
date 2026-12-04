@@ -231,9 +231,11 @@ class aigen {
                     $useprompt = $configitem->prompt;
                     foreach ($configitem->promptfields as $promptfield) {
                         if (isset($contextdata[$promptfield->mapping])) {
+                            // The value may be a list (eg a data var that is also a set of image
+                            // prompts), and str_replace() does not take a list for a single placeholder.
                             $useprompt = str_replace(
                                 '{' . $promptfield->name . '}',
-                                $contextdata[$promptfield->mapping],
+                                self::prompt_text($contextdata[$promptfield->mapping]),
                                 $useprompt
                             );
                         }
@@ -361,7 +363,7 @@ class aigen {
                         && isset($contextdata[$configitem->overallimagecontext])
                         && !empty($contextdata[$configitem->overallimagecontext])
                     ) {
-                        $overallimagecontext = $contextdata[$configitem->overallimagecontext];
+                        $overallimagecontext = self::prompt_text($contextdata[$configitem->overallimagecontext]);
                     }
                     // If the filearea is in the template, and the mapping data (topic/sentences etc) is set, generate images.
                     foreach ($configitem->generatefileareas as $generatefilearea) {
@@ -921,6 +923,28 @@ class aigen {
             }
         }
         return self::CONTROL_GENERATED;
+    }
+
+    /**
+     * Turn a context value into text that can go into a prompt. Most values are a single string,
+     * but a generated field can be a list: an item field declared as a string array, or a data
+     * var that is also used as a set of image prompts. A list becomes one entry per line.
+     *
+     * @param mixed $value The context value.
+     * @return string The value as prompt text.
+     */
+    public static function prompt_text($value) {
+        if (is_object($value)) {
+            $value = (array) $value;
+        }
+        if (!is_array($value)) {
+            return is_scalar($value) ? (string) $value : '';
+        }
+        $lines = [];
+        foreach ($value as $entry) {
+            $lines[] = is_scalar($entry) ? (string) $entry : json_encode($entry);
+        }
+        return implode(PHP_EOL, $lines);
     }
 
     /**

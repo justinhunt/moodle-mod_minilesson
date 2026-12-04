@@ -904,6 +904,7 @@ $string['error:nogaps'] = 'No gaps found. Enclose the gap letters in square brac
 $string['error:needspipepair'] = 'Each line needs a pipe-separated pair, e.g. "Term|Definition"';
 $string['error:invalidyarn'] = 'The yarn script must start with a "title: Start" node, and every node needs "---" after its header and "===" after its body';
 $string['error:yarnproblems'] = 'The yarn script has problems that must be fixed: {$a}';
+$string['error:aigenunexpected'] = 'The items could not be generated because of an unexpected error: {$a}';
 $string['error:aigenitemsrejected'] = '{$a->failed} of {$a->total} items were rejected and not added to the lesson. {$a->messages}';
 $string['error:noh5ppackage'] = 'An H5P package file (.h5p) is required in the customfile1 file area';
 $string['error:invaliditemtype'] = 'Invalid item type';
