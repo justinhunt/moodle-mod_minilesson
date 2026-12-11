@@ -97,6 +97,7 @@
             <FIELD NAME="itemttspassageopts" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="itemreadingpassage" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="itemreadingpassageopts" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+            <FIELD NAME="itemmediafullwidth" TYPE="int" LENGTH="2" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="Show the uploaded media prompt at full width, not 400px at most"/>
             <FIELD NAME="customtext1" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="customtext1format" TYPE="int" LENGTH="2" NOTNULL="false" SEQUENCE="false"/>
             <FIELD NAME="customtext2" TYPE="text" NOTNULL="false" SEQUENCE="false"/>

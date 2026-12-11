@@ -20,6 +20,16 @@
   margin: auto;
 }
 
+// The "Full width" option of the media prompt upload lifts the 400px limit.
+// The width: 100% rule above then sets the size.
+.mod_minilesson_itemmedia_fullwidth {
+  .mod_minilesson_itemaudio,
+  .mod_minilesson_itemvideo,
+  .mod_minilesson_itemimage {
+    max-width: none;
+  }
+}
+
 .mod_minilesson_itemtextarea {
   width: 100%;
   max-width: 600px;

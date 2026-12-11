@@ -86,7 +86,7 @@ class backup_minilesson_activity_structure_step extends backup_activity_structur
                 'customint11', 'customint12', 'customint13', 'customint14', 'customint15',
                 'layout', 'correctanswer', 'timelimit', 'itemaudiostoryzoom',
             'timemodified', 'rsquestionkey', 'passagehash', 'alternatives', 'phonetic', 'createdby', 'modifiedby',
-            'localtranslations']);
+            'localtranslations', 'itemnativelangchooser', 'itemmediafullwidth']);
 
         // community page submissions (consent + likes), nested under each question
         $cpagesubmissions = new backup_nested_element('cpagesubmissions');

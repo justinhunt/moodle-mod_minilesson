@@ -1,5 +1,5 @@
 <div class="minilesson_questionheader_contents">
-    {{^magazine}}{{#itemimage}}<div class="mod_minilesson_itemimage_cont"><img src="{{{itemimage}}}" class="mod_minilesson_itemimage"/></div>{{/itemimage}}{{/magazine}}
+    {{^magazine}}{{#itemimage}}<div class="mod_minilesson_itemimage_cont{{#itemmediafullwidth}} mod_minilesson_itemmedia_fullwidth{{/itemmediafullwidth}}"><img src="{{{itemimage}}}" class="mod_minilesson_itemimage"/></div>{{/itemimage}}{{/magazine}}
     {{#itemtextarea}}<div class="mod_minilesson_itemtextarea_cont">
             <div class="mod_minilesson_itemtextarea" dir="{{contentdir}}" lang="{{contentlang}}">
                 {{#magazine}}{{#itemimage}}<div class="mod_minilesson_itemimage_cont mod_minilesson_magazine"><img src="{{{itemimage}}}" class="mod_minilesson_itemimage"/></div>{{/itemimage}}{{/magazine}}
@@ -9,8 +9,8 @@
     {{/itemtextarea}}
     {{#itemreadingpassage}}<div class="mod_minilesson_itemreadingpassage_cont">{{#readingpassage}}{{> mod_minilesson/readingpassage}}{{/readingpassage}}</div>{{/itemreadingpassage}}
     {{#itemnativelangchooser}}<div class="mod_minilesson_nativelangchooser_cont">{{> mod_minilesson/nativelangchooser}}</div>{{/itemnativelangchooser}}
-    {{#itemaudio}}<div class="mod_minilesson_itemaudio_cont"><audio controls src="{{{itemaudio}}}" class="mod_minilesson_itemaudio"></audio></div>{{/itemaudio}}
-    {{#itemvideo}}<div class="mod_minilesson_itemvideo_cont"><video controls src="{{{itemvideo}}}" class="mod_minilesson_itemvideo"></video></div>{{/itemvideo}}
+    {{#itemaudio}}<div class="mod_minilesson_itemaudio_cont{{#itemmediafullwidth}} mod_minilesson_itemmedia_fullwidth{{/itemmediafullwidth}}"><audio controls src="{{{itemaudio}}}" class="mod_minilesson_itemaudio"></audio></div>{{/itemaudio}}
+    {{#itemvideo}}<div class="mod_minilesson_itemvideo_cont{{#itemmediafullwidth}} mod_minilesson_itemmedia_fullwidth{{/itemmediafullwidth}}"><video controls src="{{{itemvideo}}}" class="mod_minilesson_itemvideo"></video></div>{{/itemvideo}}
     {{#itemiframe}}<div class="mod_minilesson_itemiframe_cont"><div class="mod_minilesson_iframe_responsive">{{{itemiframe}}}</div></div>{{/itemiframe}}
     {{#itemytvideoid}}<div class="mod_minilesson_itemytclip_cont"><div class="mod_minilesson_iframe_responsive">{{> mod_minilesson/youtubeclip}}</div></div>{{/itemytvideoid}}
     {{#itemttsdialog}}<div class="mod_minilesson_itemttsdialog_cont">{{> mod_minilesson/ttsdialog}}</div>{{/itemttsdialog}}

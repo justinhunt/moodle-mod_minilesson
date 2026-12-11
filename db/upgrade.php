@@ -1778,5 +1778,17 @@ function xmldb_minilesson_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026120400, 'minilesson');
     }
 
+    if ($oldversion < 2026121000) {
+        // Uploaded images, video and audio in the media prompt can be shown at the full width of the item.
+        $table = new xmldb_table(constants::M_QTABLE);
+        $field = new xmldb_field('itemmediafullwidth', XMLDB_TYPE_INTEGER, '2', null, false, null, '0', 'itemreadingpassageopts');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Minilesson savepoint reached.
+        upgrade_mod_savepoint(true, 2026121000, 'minilesson');
+    }
+
     return true;
 }

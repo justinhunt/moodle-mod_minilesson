@@ -227,6 +227,8 @@ class constants {
     const NOSPACE_LANGS = ['ja', 'zh', 'ko', 'th', 'lo', 'km', 'my', 'yu'];
 
     const MEDIAQUESTION = 'itemmedia';
+    /** @var string Show the uploaded image, video or audio at the full width of the item, not the usual 400px at most. */
+    const MEDIAFULLWIDTH = 'itemmediafullwidth';
     const QUESTIONTEXTAREA = 'itemtextarea';
     const YTVIDEOID = 'itemytid';
     const YTVIDEOSTART = 'itemytstart';

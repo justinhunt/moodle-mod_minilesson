@@ -208,6 +208,8 @@ abstract class item implements \templatable, \renderable {
             'dbname' => constants::READINGPASSAGEPARANUMBERS];
         $keycolumns['readingpassagemarkall'] = ['type' => 'boolean', 'optional' => true, 'default' => 1,
             'dbname' => constants::READINGPASSAGEMARKALL];
+        $keycolumns['mediafullwidth'] = ['type' => 'boolean', 'optional' => true, 'default' => 0,
+            'dbname' => constants::MEDIAFULLWIDTH];
         $keycolumns['text1'] = ['type' => 'string', 'optional' => true, 'default' => null, 'dbname' => 'customtext1'];
         $keycolumns['text1format'] = ['type' => 'int', 'optional' => true, 'default' => 0, 'dbname' => 'customtext1format'];
         $keycolumns['text2'] = ['type' => 'string', 'optional' => true, 'default' => null, 'dbname' => 'customtext2'];
@@ -773,6 +775,16 @@ abstract class item implements \templatable, \renderable {
                 'description' => 'Raw iframe/embed code to show as the item media prompt. '
                     . 'Prefer ytid for YouTube videos and the tts fields for audio.',
             ],
+            'mediafullwidth' => [
+                'description' => 'How wide an uploaded image, video or audio file (the itemmedia file area) is shown. '
+                    . 'Normally it is at most 400 pixels wide, which suits a photo or a short clip. Set this to 1 for '
+                    . 'a graphic with small text, such as a chart, map, schedule or floor plan, so that it fills the '
+                    . 'width of the item.',
+                'options' => [
+                    ['value' => '0', 'meaning' => 'At most 400 pixels wide (default)'],
+                    ['value' => '1', 'meaning' => 'The full width of the item'],
+                ],
+            ],
             'audiofname' => [
                 'description' => 'Audio story image entry times: one HH:MM:SS timestamp per line, in image order, '
                     . 'giving the point in the narration at which each numbered image (1.<ext>, 2.<ext>, ... in the '
@@ -1024,6 +1036,8 @@ abstract class item implements \templatable, \renderable {
         // Question media items (upload)
         $mediaurls = $this->fetch_media_urls(constants::MEDIAQUESTION, $itemrecord);
         if ($mediaurls && count($mediaurls) > 0) {
+            // The image, video and audio are at most 400px wide, unless the teacher chose the full width.
+            $testitem->{constants::MEDIAFULLWIDTH} = !empty($itemrecord->{constants::MEDIAFULLWIDTH});
             foreach ($mediaurls as $mediaurl) {
                 $fileparts = pathinfo(strtolower($mediaurl));
                 switch ($fileparts['extension']) {
@@ -2338,6 +2352,11 @@ abstract class item implements \templatable, \renderable {
         // Save Native Language Chooser.
         if (property_exists($data, constants::NATIVELANGCHOOSER)) {
             $theitem->{constants::NATIVELANGCHOOSER} = $data->{constants::NATIVELANGCHOOSER};
+        }
+
+        // Save the width option of the uploaded media prompt.
+        if (property_exists($data, constants::MEDIAFULLWIDTH)) {
+            $theitem->{constants::MEDIAFULLWIDTH} = empty($data->{constants::MEDIAFULLWIDTH}) ? 0 : 1;
         }
 
         // save text answers and other data in custom text

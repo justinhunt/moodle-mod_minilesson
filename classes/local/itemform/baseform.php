@@ -372,6 +372,13 @@ abstract class baseform extends \moodleform {
         // Question media upload
         $mform->addElement('html', $fieldsettops['addmedia'], []);
         $this->add_media_upload(constants::MEDIAQUESTION, get_string('itemmedia', constants::M_COMPONENT));
+        $mform->addElement(
+            'advcheckbox',
+            constants::MEDIAFULLWIDTH,
+            get_string('mediafullwidth', constants::M_COMPONENT),
+            get_string('mediafullwidth_desc', constants::M_COMPONENT)
+        );
+        $mform->setDefault(constants::MEDIAFULLWIDTH, 0);
         $mform->addElement('html', $fieldsetbottom, []);
 
         // Question media iframe

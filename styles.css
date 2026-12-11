@@ -1062,6 +1062,12 @@
   margin: auto;
 }
 
+.mod_minilesson_itemmedia_fullwidth .mod_minilesson_itemaudio,
+.mod_minilesson_itemmedia_fullwidth .mod_minilesson_itemvideo,
+.mod_minilesson_itemmedia_fullwidth .mod_minilesson_itemimage {
+  max-width: none;
+}
+
 .mod_minilesson_itemtextarea {
   width: 100%;
   max-width: 600px;

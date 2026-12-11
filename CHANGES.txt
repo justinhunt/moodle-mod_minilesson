@@ -1,3 +1,8 @@
+Version 1.1.66 (Build 2026121000)
+- Added a "Full width" option to the media prompt upload (image, audio or video). Normally these are at most 400 pixels wide.
+  Turn it on to show a chart, map or table at the full width of the item. It is off unless you turn it on.
+- Fixed backup and restore: the native language chooser setting of an item was not saved.
+
 Version 1.1.65 (Build 2026120400)
 - Conversation items now support MCP and import via json.
 - Bug fixes for Norwegian and other languages speech recognition
