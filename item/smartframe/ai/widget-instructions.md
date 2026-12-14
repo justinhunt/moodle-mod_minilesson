@@ -154,6 +154,8 @@ If a second `init` arrives (the lesson restarted the session), use its new `inst
   Do not give `html`, `body` or the root `height: 100%`, `100vh` or a `min-height` tied to the window: the
   frame's height follows your report, so measuring something that follows the frame makes a loop.
 - Use `body { margin: 0; }` and put spacing inside the root, so the root's height is the whole page.
+- The rule above is still needed. The lesson stops a page that only follows its frame from making the frame
+  grow without end, but that page then keeps a scrollbar of its own and is not shown at its full height.
 - The lesson owns the width. Lay out for any width from 320 px up, with no horizontal scrolling.
 
 **Reference code.** Put it at the end of the page's script, after `STRINGS` and your own code. Keep the checks.

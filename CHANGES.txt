@@ -1,4 +1,8 @@
-Version 1.1.66 (Build 2026121000)
+Version 1.1.66 (Build 2026121400)
+- Smart Frame: a widget whose page is as tall as its frame (for example a page that uses 100vh) no longer makes the
+  frame grow without end. The frame now stops growing.
+- Smart Frame: the instructions for AI helpers now say how to change a widget that is already in a lesson: read the item,
+  then update it. They no longer say to export and import it, which only added a second item.
 - Added a "Full width" option to the media prompt upload (image, audio or video). Normally these are at most 400 pixels wide.
   Turn it on to show a chart, map or table at the full width of the item. It is off unless you turn it on.
 - Fixed backup and restore: the native language chooser setting of an item was not saved.

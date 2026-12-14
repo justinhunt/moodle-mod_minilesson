@@ -42,6 +42,13 @@ const INITIAL_HEIGHT = 360;
 // A widget that does not report its height gets this much room.
 const NORESIZE_HEIGHT = 640;
 const MAX_POSSIBLE = 100000;
+// A report that moves by what the frame moved, give or take this many pixels (rounding), may be the page
+// following its frame. See Widget.resize().
+const FOLLOW_TOLERANCE = 1;
+// Only a report that comes this soon after the host moved the frame can be the page following it.
+const FOLLOW_WINDOW_MS = 500;
+// How long a suspected follow waits for another report before the frame is moved to it anyway.
+const PROBE_DELAY_MS = 250;
 
 /** @type {Set<Widget>} The mounted widgets. */
 const widgets = new Set();
@@ -88,6 +95,101 @@ class Widget {
         this.ready = false;
         this.height = options.resizes === false ? NORESIZE_HEIGHT : INITIAL_HEIGHT;
         this.iframe.style.height = this.height + 'px';
+        this.resetHeightTracking();
+    }
+
+    /**
+     * Forget what is known about the page's height reports (a new load of the widget starts afresh).
+     */
+    resetHeightTracking() {
+        // The height of the last report, null until there is one.
+        this.lastReport = null;
+        // How much the host has moved the frame since that report, and when.
+        this.frameDelta = 0;
+        this.frameMovedAt = 0;
+        // True once the page has been seen to follow its frame: its height depends on the frame's.
+        this.dependent = false;
+        // True while the frame stands at a height that was held back as a suspected follow.
+        this.probed = false;
+        this.heldHeight = null;
+        clearTimeout(this.probeTimer);
+        this.probeTimer = null;
+    }
+
+    /**
+     * Act on a height that the widget reported.
+     *
+     * A page that is as tall as its frame (a min-height of 100vh with some padding, say) reports a taller page
+     * each time the frame grows, so the frame and the reports chase each other up to MAX_HEIGHT. The guide asks
+     * widgets not to do that, but AI-written widgets often do. What gives it away is that a report moved by
+     * as much as the host moved the frame since the last report, and soon after: the page may be following its
+     * frame. But a page that really grows by equal steps (a row added now and then) looks the same, so the host
+     * does not decide from the numbers alone:
+     *
+     * - a suspected follow is held back for a moment. If another report comes, the page is changing by itself,
+     *   and that report is dealt with as usual;
+     * - if none comes, the frame is moved to the held height (the probe). If the page then follows again, it is
+     *   following: from then on its reports that follow the frame are ignored. The frame stays where it is, and
+     *   the page may keep a small scrollbar of its own. If it does not follow, the change was real, and the
+     *   frame now has it.
+     *
+     * @param {number} height the reported height in pixels
+     */
+    resize(height) {
+        const bounded = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(height)));
+        const follows = this.lastReport !== null && this.frameDelta !== 0
+            && Date.now() - this.frameMovedAt <= FOLLOW_WINDOW_MS
+            && Math.abs((bounded - this.lastReport) - this.frameDelta) <= FOLLOW_TOLERANCE;
+        this.lastReport = bounded;
+        this.frameDelta = 0;
+        clearTimeout(this.probeTimer);
+        this.probeTimer = null;
+        this.heldHeight = null;
+
+        if (!follows) {
+            this.probed = false;
+            this.setFrameHeight(bounded);
+            return;
+        }
+        if (this.dependent) {
+            return;
+        }
+        if (this.probed) {
+            log.debug('Widget height ignored from now on: the page follows its frame');
+            this.dependent = true;
+            this.probed = false;
+            return;
+        }
+        this.heldHeight = bounded;
+        this.probeTimer = setTimeout(() => this.probe(), PROBE_DELAY_MS);
+    }
+
+    /**
+     * Move the frame to the height that was held back, to see whether the page follows it.
+     */
+    probe() {
+        const held = this.heldHeight;
+        this.probeTimer = null;
+        this.heldHeight = null;
+        if (held === null || !this.iframe.isConnected) {
+            return;
+        }
+        this.probed = true;
+        this.setFrameHeight(held);
+    }
+
+    /**
+     * Set the frame's height, unless it is already (nearly) that.
+     *
+     * @param {number} height the height in pixels, within the limits
+     */
+    setFrameHeight(height) {
+        if (Math.abs(height - this.height) >= 2) {
+            this.frameDelta = height - this.height;
+            this.frameMovedAt = Date.now();
+            this.height = height;
+            this.iframe.style.height = height + 'px';
+        }
     }
 
     /**
@@ -123,6 +225,7 @@ class Widget {
         if (type === 'hello') {
             this.instanceId = newInstanceId();
             this.ready = false;
+            this.resetHeightTracking();
             this.send('init', {
                 uiLanguage: this.uiLanguage,
                 parentOrigin: this.parentOrigin,
@@ -149,11 +252,7 @@ class Widget {
                 if (typeof height !== 'number' || !Number.isFinite(height)) {
                     return;
                 }
-                const bounded = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(height)));
-                if (Math.abs(bounded - this.height) >= 2) {
-                    this.height = bounded;
-                    this.iframe.style.height = bounded + 'px';
-                }
+                this.resize(height);
                 break;
             }
             case 'grade': {
@@ -190,6 +289,8 @@ class Widget {
     destroy() {
         widgets.delete(this);
         this.instanceId = null;
+        clearTimeout(this.probeTimer);
+        this.probeTimer = null;
         if (!widgets.size) {
             stopListening();
         }
