@@ -44,6 +44,22 @@ class itemtype extends item {
     /** Default image avatar */
     public const DEFAULT_AVATAR = 'cutepoodll_small.png';
 
+    /** Preset avatar images in this plugin's pix folder, in the order the form shows them */
+    public const PRESET_AVATARS = [
+        'audiochatavatar1.jpg',
+        'audiochatavatar2.jpg',
+        'audiochatavatar3.png',
+        'audiochatavatar4.png',
+        'audiochatavatar5.png',
+        'audiochatavatar6.png',
+        'audiochatavatar7.png',
+        'audiochatavatar8.png',
+        'audiochatavatar9.png',
+        'audiochatavatar10.png',
+        'audiochatavatar11.png',
+        'audiochatavatar12.png',
+    ];
+
     public const INSTRUCTIONS = 'customtext6';
 
     public const FEEDBACKINSTRUCTIONS = 'customdata3';
@@ -716,8 +732,7 @@ class itemtype extends item {
             ],
             'audioavatar' => [
                 'description' => 'The avatar image shown for the AI: "' . self::DEFAULT_AVATAR . '" (the default '
-                    . 'poodle) or one of the presets "audiochatavatar1.jpg", "audiochatavatar2.jpg", '
-                    . '"audiochatavatar3.png" .. "audiochatavatar12.png".',
+                    . 'poodle) or one of the presets "' . implode('", "', self::PRESET_AVATARS) . '".',
                 'example' => self::DEFAULT_AVATAR,
             ],
             'aicanendchat' => [

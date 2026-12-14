@@ -37,7 +37,7 @@ class itemform extends baseform {
      * @return void
      */
     public function custom_definition() {
-        global $CFG, $PAGE, $OUTPUT;
+        global $PAGE, $OUTPUT;
 
         $this->add_itemsettings_heading();
         $mform = $this->_form;
@@ -137,48 +137,24 @@ class itemform extends baseform {
         $this->add_timelimit(constants::TIMELIMIT, get_string(constants::TIMELIMIT, constants::M_COMPONENT));
 
         // Avatar image selection.
-        $imagefiles = glob($CFG->dirroot . '/mod/minilesson/item/audiochat/pix/audiochatavatar*.{jpg,jpeg,png}', GLOB_BRACE);
-        if (!empty($imagefiles)) {
-            foreach ($imagefiles as $imagefilepath) {
-                if (file_exists($imagefilepath)) {
-                    if (empty($groupelements)) {
-                        $defaultimagepath = str_replace(basename($imagefilepath), itemtype::DEFAULT_AVATAR, $imagefilepath);
-                        $groupelements[] = $mform->createElement('html', '<div class="audiochatavtarimage-container">');
-                        $groupelements[] = $mform->createElement(
-                            'radio',
-                            itemtype::AUDIOAVATAR,
-                            null,
-                            html_writer::img(
-                                $OUTPUT->image_url(pathinfo($defaultimagepath, PATHINFO_FILENAME), self::get_component()),
-                                basename($defaultimagepath),
-                                ['class' => 'avatar-img']
-                            ),
-                            basename($defaultimagepath),
-                            ['class' => 'avatar-image-check']
-                        );
-
-                        $mform->setDefault(itemtype::AUDIOAVATAR, basename($defaultimagepath));
-                    }
-                    $groupelements[] = $mform->createElement(
-                        'radio',
-                        itemtype::AUDIOAVATAR,
-                        null,
-                        html_writer::img(
-                            $OUTPUT->image_url(pathinfo($imagefilepath, PATHINFO_FILENAME), self::get_component()),
-                            basename($imagefilepath),
-                            ['class' => 'avatar-img']
-                        ),
-                        basename($imagefilepath),
-                        ['class' => 'avatar-image-check']
-                    );
-                }
-            }
-
-            if (!empty($groupelements)) {
-                $groupelements[] = $mform->createElement('html', '</div>');
-                $mform->addGroup($groupelements, 'avatargroup', get_string('audioavatar', constants::M_COMPONENT), '<!--br-->', false);
-            }
+        $groupelements = [$mform->createElement('html', '<div class="audiochatavtarimage-container">')];
+        foreach (array_merge([itemtype::DEFAULT_AVATAR], itemtype::PRESET_AVATARS) as $imagefile) {
+            $groupelements[] = $mform->createElement(
+                'radio',
+                itemtype::AUDIOAVATAR,
+                null,
+                html_writer::img(
+                    $OUTPUT->image_url(pathinfo($imagefile, PATHINFO_FILENAME), self::get_component()),
+                    $imagefile,
+                    ['class' => 'avatar-img']
+                ),
+                $imagefile,
+                ['class' => 'avatar-image-check']
+            );
         }
+        $groupelements[] = $mform->createElement('html', '</div>');
+        $mform->setDefault(itemtype::AUDIOAVATAR, itemtype::DEFAULT_AVATAR);
+        $mform->addGroup($groupelements, 'avatargroup', get_string('audioavatar', constants::M_COMPONENT), '<!--br-->', false);
 
         // What the AI can do during the chat: end it, and show pictures.
         $component = static::get_component();
