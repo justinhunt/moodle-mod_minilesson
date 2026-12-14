@@ -12,7 +12,7 @@ what stops that JavaScript from acting as the person who is viewing it, and what
 - It can only load files from its own folder. It cannot send requests to Moodle or to any other
   site, submit forms, open windows, or move the main page to another address.
 - It can talk to the lesson only through a small set of messages: its height, an optional
-  score, and requests for things the lesson chooses to offer (none yet).
+  score, and requests for things the lesson chooses to offer (speaking a text aloud).
 
 ## Where the files are served from
 
@@ -150,9 +150,9 @@ things in "Requests from the page" it offers. It sends no user details, and no M
 ## Requests from the page
 
 A page can ask the lesson to do something it cannot do itself, such as playing speech. The lesson
-only does what the item offers, and this version of the lesson offers nothing yet, so every
-request is answered "unsupported". The checks below are in place for the actions that come later.
-They apply to everything a page sends, because the page is code nobody on the site has read.
+only does what the item offers. At present that is one action, `speak` (see below); a request for
+anything else is answered "unsupported". The checks here apply to everything a page sends, because
+the page is code nobody on the site has read.
 
 - **Fixed shapes.** A request names an action and holds some parameters. The request id and the
   action name must match fixed patterns (letters and digits, and a short length). The action must
@@ -175,6 +175,33 @@ They apply to everything a page sends, because the page is code nobody on the si
   `https://` and the like), `www.` addresses and bare domain names, and is cut to a length limit.
   Text is only ever shown as text, never as HTML. The server cleans again with the same rules
   whatever it reads back from storage, because a stored value is whatever a browser sent.
+
+### Speaking a text aloud
+
+A page that declares it speaks (in its manifest, with `minimumHostProtocol` 2) can ask the lesson to
+say a text in one of the item's two voices. What is and is not trusted:
+
+- **The page chooses the text and one of two voices, nothing else.** The voices and the speed are
+  set on the item by the teacher. The page can ask for slow speech but never for a voice name, and
+  never for the SSML option, which would send its text to the speech service as markup.
+- **The text is cleaned twice**, by the lesson page and again by the server, which does not trust the
+  page because a learner's browser can call the service directly. Control and invisible characters
+  and `<` `>` are removed, white space is collapsed, and the text is cut to 300 characters. Links are
+  not removed from text that will be spoken (it becomes sound, not something that is displayed), so a
+  page could make the lesson read out a web address. That is the whole of the effect.
+- **The audio comes from the server.** The lesson page plays the address the service gives it, in an
+  audio element: the page never gives an address, and the audio is never shown as a link or in a frame.
+  The lesson page only plays web addresses that start with `http://` or `https://`.
+- **Limits.** The server allows each learner 300 requests for each item in an hour (cached audio counts
+  too), and the lesson page allows 100 in one page view. The service only answers for a Smart Frame item
+  of the lesson it is asked about, to someone who can view that lesson, and for a voice the page
+  declared.
+- **What is sent out.** The cleaned text, the voice and the speed go to the speech service that the rest
+  of the plugin already uses for text to speech, which receives a hashed form of the user name as it does
+  for other items. A page that includes what a learner typed in its text sends that to the speech service,
+  so a page should not do that for private information.
+- **What the page learns.** Only that the text was played, or one of a short list of error codes with fixed
+  wording. It is never told what the speech service or the server said.
 
 ## What the sandbox does not prevent
 

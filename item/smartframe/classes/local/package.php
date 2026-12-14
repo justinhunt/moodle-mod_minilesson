@@ -44,7 +44,7 @@ class package {
     /** @var int The only manifest schema version this host understands. */
     const SCHEMA_VERSION = 1;
     /** @var int The host message protocol version this host speaks. */
-    const HOST_PROTOCOL = 1;
+    const HOST_PROTOCOL = 2;
     /**
      * @var int The first protocol version with host actions (such as speaking) and result details. A widget that
      * declares one of those capabilities must ask for at least this version, so a host that is older refuses it

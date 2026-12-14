@@ -63,7 +63,7 @@ Put this in the `<head>`, filled in for the activity:
 
 - It must be valid JSON (double quotes, no comments, no trailing commas). Keep the `id` attribute exactly
   `poodll-widget-manifest` and the `type` `application/json`.
-- `schemaVersion` and `minimumHostProtocol`: always `1`.
+- `schemaVersion`: always `1`. `minimumHostProtocol`: `1`, or `2` if the widget speaks (see section 6b).
 - `title`: required; the teacher sees it, and it names the frame for screen readers.
 - `id`: a short descriptive name.
 - `uiLanguages`: the **interface** languages the widget really has strings for, as BCP 47 tags (`en`, `ja`,
@@ -71,6 +71,8 @@ Put this in the `<head>`, filled in for the activity:
 - `targetLanguage`: the language being taught, if any (`mi` for Māori). Optional.
 - `capabilities.resize`: `true` (the widget reports its height). `capabilities.grade`: `true` only if the widget
   reports a score; `false` for an activity with no score.
+- `capabilities.speak`: only if the widget asks the lesson to speak (section 6b): the voices it uses, `["A"]` or
+  `["A", "B"]`, together with `"minimumHostProtocol": 2`. Leave it out otherwise.
 - Use only these fields.
 
 ## 4. The browser sandbox: what a widget can and can not do
@@ -86,8 +88,9 @@ Write it for that from the start:
 - **No pop-ups or dialogs:** `alert()`, `confirm()`, `prompt()`, `window.open()` and `target="_blank"` links do
   not work. Show messages in the page.
 - **Forms:** handle them in JavaScript and call `event.preventDefault()`; a form can not be sent anywhere.
-- **No workers, camera, microphone, downloads, full screen or external links.** Do not rely on speech
-  synthesis or recognition; if you use them, the widget must still work without them.
+- **No workers, camera, microphone, downloads, full screen or external links.** Do not use the browser's own
+  speech synthesis or recognition. To make the lesson speak, ask it to (section 6b), and the widget must still
+  work when nothing is spoken.
 - Audio and video in the file (or the ZIP) work. Start playback from a click or tap.
 - The widget must work on its own too: in your preview and opened directly in a browser.
 
@@ -135,9 +138,10 @@ The widget and the lesson talk only with `window.postMessage`. Every message has
 1. Widget -> lesson, once loaded: `hello` (no `instanceId`).
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:hello","payload":{"capabilities":{"resize":true,"grade":true}}}`
 2. Lesson -> widget: `init`.
-   `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:init","instanceId":"abc123","payload":{"uiLanguage":"ja","parentOrigin":"https://school.example.org","gradeReportingEnabled":true}}`
+   `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:init","instanceId":"abc123","payload":{"uiLanguage":"ja","parentOrigin":"https://school.example.org","gradeReportingEnabled":true,"capabilities":{"speak":["A","B"],"listen":false,"details":false}}}`
    Keep `instanceId` and put it in **every** later message. Switch to `uiLanguage` (with the fallback in
-   section 5). Remember `gradeReportingEnabled`.
+   section 5). Remember `gradeReportingEnabled`. `capabilities` says what the lesson can do for the widget
+   (section 6b); a widget that asks for nothing can ignore it.
 3. Widget -> lesson: `ready`, with the language actually used.
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:ready","instanceId":"abc123","payload":{"uiLanguage":"ja"}}`
 4. Widget -> lesson: `resize`, right after `ready` and whenever the content height changes.
@@ -247,6 +251,100 @@ send('hello', {capabilities: {resize: true, grade: true}});
 Define `DEFAULT_LANGUAGE` (the manifest's `defaultUiLanguage`) next to `STRINGS`. Set the `hello`
 capabilities to match the manifest.
 
+## 6b. Speaking: ask the lesson to say something (optional)
+
+A widget can ask the lesson to say a text aloud in a computer voice. The widget can not make speech itself (it
+has no network), so it asks the lesson. Use it where hearing the language matters: a word or sentence to
+listen to, a dialogue with two speakers, a listening quiz. Do not use it for decoration.
+
+- In the manifest: `"capabilities": {"speak": ["A"]}` or `{"speak": ["A", "B"]}`, listing only the voices you use,
+  and `"minimumHostProtocol": 2`. Use `A` for one speaker, and `A` and `B` for two (a dialogue). The teacher picks
+  the actual voices and the speed on the item, for the language of the lesson, so only speak text in the
+  language being taught.
+- `init` says which voices this lesson really has: `payload.capabilities.speak`, a list such as `["A","B"]`, empty
+  if the lesson can not speak. Check it before you ask.
+- `request('speak', {text, voice, slow})`: `text` is plain text of at most 300 characters (no markup, and
+  no links, which would only be read out); `voice` is `"A"` (the default) or `"B"`; `slow` is `true` or `false`.
+  The promise resolves `{played: true}` when the audio has finished. It rejects with `{code}`:
+  `unsupported` (no speech here, or the widget is not in a lesson), `invalid`, `busy`, `limit` (too many
+  requests: at most 100 in one page view), `cancelled` (a newer `speak` took its place, which is normal),
+  `denied` (the browser would not play sound: start it from a tap or click), or `failed`.
+- A new `speak` stops the one that is playing. Do not call it in a loop or on a timer.
+- **The widget must work without speech.** Show the text on the screen too, treat any rejection as "no sound",
+  and never block the activity, or hide the answer, waiting for it. In your preview there is no lesson, so
+  `request` rejects with `unsupported`: that is expected.
+
+Add this to the reference code in section 6 (the first block is a change to the `init` branch of the existing
+listener, the second is new code):
+
+```js
+// In the existing listener, in the init branch, after gradeReportingEnabled is set:
+//     speakVoices = (payload.capabilities && Array.isArray(payload.capabilities.speak)) ? payload.capabilities.speak : [];
+//     rejectPending();
+
+let speakVoices = [];
+const pendingRequests = new Map();
+let nextRequest = 1;
+
+// Ask the lesson to do something. Resolves with the result, or rejects with {code}.
+function request(action, params) {
+    return new Promise((resolve, reject) => {
+        if (!embedded || !instanceId) {
+            reject({code: 'unsupported'});
+            return;
+        }
+        const requestId = 'r' + nextRequest++;
+        pendingRequests.set(requestId, {resolve: resolve, reject: reject});
+        send('request', {requestId: requestId, action: action, params: params || {}});
+    });
+}
+
+// A new session starts with nothing waiting (the lesson forgets requests when the widget restarts).
+function rejectPending() {
+    pendingRequests.forEach((entry) => entry.reject({code: 'cancelled'}));
+    pendingRequests.clear();
+}
+
+window.addEventListener('message', (event) => {
+    if (!embedded || event.source !== window.parent || event.origin !== parentOrigin) {
+        return;
+    }
+    const message = event.data;
+    if (!message || message.protocol !== PROTOCOL || message.version !== 1 || message.type !== PROTOCOL + ':response'
+            || !instanceId || message.instanceId !== instanceId || !message.payload) {
+        return;
+    }
+    const payload = message.payload;
+    const entry = pendingRequests.get(payload.requestId);
+    if (!entry) {
+        return;
+    }
+    pendingRequests.delete(payload.requestId);
+    if (payload.ok === true) {
+        entry.resolve(payload.result || {});
+    } else {
+        entry.reject(payload.error && typeof payload.error === 'object' ? payload.error : {code: 'failed'});
+    }
+});
+
+// Say a text in voice 'A' or 'B'. Never rejects: true if it was played, false if there was no sound for any reason.
+async function say(text, voice, slow) {
+    const which = voice || 'A';
+    if (!speakVoices.includes(which)) {
+        return false;
+    }
+    try {
+        await request('speak', {text: String(text), voice: which, slow: slow === true});
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+```
+
+Use `say()` from a click handler, e.g. a "Listen" button: `button.addEventListener('click', () => say(sentence, 'A'));`.
+Disable or hide the button when `speakVoices` is empty and the sound is not needed.
+
 ## 7. Scores
 
 - Only for activities with a score (`capabilities.grade: true`), and only when `init` said
@@ -282,6 +380,9 @@ Check before you hand over the file, and fix anything that fails:
       horizontal scroll at 320 px.
 - [ ] Scores are whole numbers, reported only through `reportGrade()`.
 - [ ] Target-language content is the same in every interface language.
+- [ ] If the widget speaks: `capabilities.speak` lists exactly the voices used, `minimumHostProtocol` is `2`,
+      the text spoken is plain text in the language being taught of at most 300 characters, the sound starts from
+      a click or tap, and the widget works when `say()` returns `false`.
 
 ## 10. When a ZIP is needed
 

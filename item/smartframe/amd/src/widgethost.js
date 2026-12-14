@@ -278,7 +278,9 @@ const copyParams = (value) => {
 
 /**
  * Check the actions a lesson offers a widget, and keep the well-formed ones. An action is
- * {run: async (params, {signal}) => result, timeout: milliseconds, max: most requests per page view (optional)}.
+ * {run: async (params, {signal}) => result, timeout: milliseconds, max: most requests per page view (optional),
+ * replace: true if a new request for the action should stop the open one, which is answered as cancelled, in place
+ * of being refused as busy (optional)}.
  *
  * @param {Object} [actions] by action name
  * @returns {Map<string, Object>}
@@ -293,11 +295,12 @@ const normalizeActions = (actions) => {
         if (!ACTION_PATTERN.test(name) || !isPlainObject(action) || typeof action.run !== 'function'
                 || !Number.isInteger(action.timeout) || action.timeout < MIN_ACTION_TIMEOUT_MS
                 || action.timeout > MAX_ACTION_TIMEOUT_MS
-                || (action.max !== undefined && (!Number.isInteger(action.max) || action.max < 1))) {
+                || (action.max !== undefined && (!Number.isInteger(action.max) || action.max < 1))
+                || (action.replace !== undefined && typeof action.replace !== 'boolean')) {
             log.debug('Widget action ignored: it is not well formed');
             continue;
         }
-        known.set(name, {run: action.run, timeout: action.timeout, max: action.max ?? null});
+        known.set(name, {run: action.run, timeout: action.timeout, max: action.max ?? null, replace: action.replace === true});
     }
     return known;
 };
@@ -583,6 +586,12 @@ class Widget {
         if (params === null) {
             this.respond(requestId, false, 'invalid');
             return;
+        }
+        if (action.replace) {
+            // A new request for this action takes the place of the one that is open, which is answered as cancelled.
+            Array.from(this.pending.entries())
+                .filter(([, entry]) => entry.action === name)
+                .forEach(([openId, entry]) => this.settle(openId, entry, false, 'cancelled'));
         }
         const open = Array.from(this.pending.values());
         if (open.length >= MAX_PENDING || open.some((entry) => entry.action === name)) {

@@ -47,6 +47,10 @@ class itemtype extends item {
     public const GRADEPOLICY = 'customint2';
     /** @var string Import only: the widget as HTML text, saved as the item's widget file. Not a database column. */
     public const WIDGETHTML = 'widgethtml';
+    /** @var string Column holding the voice a widget speaks with when it asks for voice A. */
+    public const VOICEA = constants::POLLYVOICE;
+    /** @var string Column holding the voice for voice B. Empty means the same voice as A. */
+    public const VOICEB = 'customtext3';
 
     /** @var int Ignore the widget's score. */
     public const GRADE_IGNORE = 0;
@@ -67,6 +71,52 @@ class itemtype extends item {
         $json = $this->itemrecord->{self::MANIFEST} ?? '';
         $manifest = $json ? json_decode($json) : null;
         return $manifest instanceof \stdClass ? $manifest : null;
+    }
+
+    /**
+     * The voices of this item that the widget may ask the lesson to speak with: the ones its manifest declares,
+     * if the item has a voice to speak them in. Empty when the widget does not speak, or has no voice yet.
+     *
+     * @return string[] 'A' and/or 'B', in that order
+     */
+    public function get_speak_voices(): array {
+        $manifest = $this->get_manifest();
+        $declared = $manifest->capabilities->speak ?? [];
+        if (!is_array($declared) || $this->get_voice_code('A') === '') {
+            return [];
+        }
+        return array_values(array_intersect(package::VOICES, $declared));
+    }
+
+    /**
+     * The TTS voice behind one of the item's voices. Voice B falls back to voice A, as in the conversation item.
+     *
+     * @param string $voice 'A' or 'B'
+     * @return string the voice code, or '' if there is none
+     */
+    public function get_voice_code(string $voice): string {
+        $a = trim((string) ($this->itemrecord->{self::VOICEA} ?? ''));
+        if ($voice === 'B') {
+            $b = trim((string) ($this->itemrecord->{self::VOICEB} ?? ''));
+            return $b !== '' ? $b : $a;
+        }
+        return $voice === 'A' ? $a : '';
+    }
+
+    /**
+     * The speed option for a spoken text. A widget can ask for slow speech, and otherwise gets the speed the item
+     * is set to. It never gets the SSML option, which would send the text to the speech service as markup, and the
+     * "no TTS" option is not a speed at all.
+     *
+     * @param bool $slow whether the widget asked for slow speech
+     * @return int one of constants::TTS_NORMAL, TTS_SLOW or TTS_VERYSLOW
+     */
+    public function get_speak_option(bool $slow): int {
+        if ($slow) {
+            return constants::TTS_SLOW;
+        }
+        $option = (int) ($this->itemrecord->{constants::POLLYOPTION} ?? constants::TTS_NORMAL);
+        return in_array($option, [constants::TTS_SLOW, constants::TTS_VERYSLOW], true) ? $option : constants::TTS_NORMAL;
     }
 
     /**
@@ -148,6 +198,9 @@ class itemtype extends item {
             $testitem->uilanguage = $uilanguage;
             $testitem->parentorigin = $parentorigin;
         }
+
+        // What the widget may ask the lesson to do. The item's JS offers only these.
+        $testitem->speakvoices = $this->get_speak_voices();
 
         $testitem->gradepolicy = $this->grade_policy();
         $testitem->totalmarks = max(1, (int) ($itemrecord->{constants::TOTALMARKS} ?? 1));
@@ -246,8 +299,29 @@ class itemtype extends item {
         if (!$ret->error && !empty($ret->item->id)) {
             $this->itemrecord->id = $ret->item->id;
             $this->publish_widget();
+            $this->settle_voice();
         }
         return $ret;
+    }
+
+    /**
+     * Give a widget that speaks a real voice when it is saved. The speech cache is keyed by voice, so a voice
+     * chosen at random for each request would never hit it. The form always gives a voice; this is for an item
+     * that came by another route (an import or an edit through the web services) without one.
+     */
+    protected function settle_voice(): void {
+        global $DB;
+        $manifest = $this->get_manifest();
+        if (empty($manifest->capabilities->speak) || trim((string) ($this->itemrecord->{self::VOICEA} ?? '')) !== '') {
+            return;
+        }
+        $voices = constants::ALL_VOICES[$this->moduleinstance->ttslanguage] ?? [];
+        $code = $voices ? (string) array_key_first($voices) : '';
+        if ($code === '') {
+            return;
+        }
+        $this->itemrecord->{self::VOICEA} = $code;
+        $DB->set_field(constants::M_QTABLE, self::VOICEA, $code, ['id' => $this->itemrecord->id]);
     }
 
     /**
@@ -369,6 +443,12 @@ class itemtype extends item {
             'default' => self::GRADE_IGNORE, 'dbname' => self::GRADEPOLICY];
         $keycols['text2'] = ['jsonname' => 'uilanguage', 'type' => 'string', 'optional' => true,
             'default' => self::UILANGUAGE_AUTO, 'dbname' => self::UILANGUAGE];
+        $keycols['text3'] = ['jsonname' => 'voiceb', 'type' => 'voice', 'optional' => true, 'default' => null,
+            'dbname' => self::VOICEB];
+        $keycols['text5'] = ['jsonname' => 'voicea', 'type' => 'voice', 'optional' => true, 'default' => null,
+            'dbname' => self::VOICEA];
+        $keycols['int4'] = ['jsonname' => 'voiceopt', 'type' => 'voiceopts', 'optional' => true,
+            'default' => constants::TTS_NORMAL, 'dbname' => constants::POLLYOPTION];
         $keycols[self::FILE] = ['jsonname' => self::FILE, 'type' => 'anonymousfile', 'optional' => true,
             'default' => null, 'dbname' => false];
         // The widget as HTML text, for agents: base64 costs a model far more to write, and breaks more easily.
@@ -482,6 +562,28 @@ MD;
                     . 'then the widget\'s defaultUiLanguage. Otherwise give one of the tags in the widget manifest\'s '
                     . 'uiLanguages, e.g. "ja".',
                 'example' => 'auto',
+            ],
+            'voicea' => [
+                'description' => 'Voice A: the TTS voice a widget speaks with when it asks to speak with voice A. Only '
+                    . 'used by a widget whose manifest declares capabilities.speak. A voice display name '
+                    . '(case-insensitive) for the lesson language, e.g. "Joanna" or "Matthew" (en-US), or "auto" to let '
+                    . 'the server pick one.',
+                'example' => 'auto',
+            ],
+            'voiceb' => [
+                'description' => 'Voice B: the TTS voice for a widget\'s second speaker. Leave it out or "auto" for the '
+                    . 'same voice as voice A. Give a different voice from voice A (a female and a male voice, say) when '
+                    . 'the widget has two speakers.',
+                'example' => 'auto',
+            ],
+            'voiceopt' => [
+                'description' => 'Reading speed of the voices. A widget can still ask for slow speech on a request.',
+                'default' => 'normal',
+                'options' => [
+                    ['value' => 'normal', 'meaning' => 'Normal speed (default)'],
+                    ['value' => 'slow', 'meaning' => 'Slow reading speed'],
+                    ['value' => 'veryslow', 'meaning' => 'Very slow reading speed'],
+                ],
             ],
         ];
         foreach ($ownfields as $jsonname => $overlay) {

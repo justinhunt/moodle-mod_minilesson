@@ -80,6 +80,20 @@ class itemform extends baseform {
         $this->add_numericboxresponse(constants::TOTALMARKS, get_string('totalmarks', constants::M_COMPONENT));
         $mform->setDefault(constants::TOTALMARKS, 1);
         $mform->hideIf(constants::TOTALMARKS, itemtype::GRADEPOLICY, 'neq', itemtype::GRADE_USE);
+
+        // The voices a widget speaks with, if it asks the lesson to speak. definition_after_data() takes these
+        // away again once the saved widget is known not to speak.
+        $this->add_ttsaudioselect(itemtype::VOICEA, get_string('voicea', self::COMPONENT));
+        $mform->addHelpButton(itemtype::VOICEA, 'voicea', self::COMPONENT);
+        $this->add_ttsaudioselect(itemtype::VOICEB, get_string('voiceb', self::COMPONENT));
+        $mform->addHelpButton(itemtype::VOICEB, 'voiceb', self::COMPONENT);
+        $this->add_voiceoptions(
+            constants::POLLYOPTION,
+            get_string('choosevoiceoption', constants::M_COMPONENT),
+            false,
+            [],
+            true
+        );
     }
 
     /**
@@ -126,6 +140,13 @@ class itemform extends baseform {
         if (!$manifest) {
             $mform->removeElement('widgetsummary');
             return;
+        }
+
+        // A widget that does not speak has no use for voices. A new item has no widget yet, so keeps them.
+        if (empty($manifest->capabilities->speak)) {
+            foreach ([itemtype::VOICEA, itemtype::VOICEB, constants::POLLYOPTION] as $name) {
+                $mform->removeElement($name);
+            }
         }
 
         $select = $mform->getElement(itemtype::UILANGUAGE);

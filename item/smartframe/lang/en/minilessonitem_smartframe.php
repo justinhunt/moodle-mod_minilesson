@@ -85,6 +85,10 @@ $string['uilanguage_auto'] = 'Automatic';
 $string['uilanguage_help'] = 'The language of the widget\'s instructions, buttons and feedback. This does not change the language being learned.
 
 Automatic uses the learner\'s own language if the widget offers it, then the lesson\'s native language, then the learner\'s Moodle language, then the widget\'s default language. Save the item once to choose from the widget\'s languages.';
+$string['voicea'] = 'Voice A';
+$string['voicea_help'] = 'The computer voice a widget speaks with when it asks to speak with voice A. This only matters for a widget that speaks. Choose the voice for the language of the lesson.';
+$string['voiceb'] = 'Voice B';
+$string['voiceb_help'] = 'The computer voice a widget speaks with when it asks to speak with voice B, for a widget with two speakers, such as a dialogue. Choose a different voice from voice A so the speakers are easy to tell apart.';
 $string['warning:importuilanguage'] = 'uilanguage "{$a->lang}" is not one of the widget\'s interface languages ({$a->languages}), so learners will see its default language.';
 $string['widget_instructions1'] = 'Complete the activity below.';
 $string['widgetnotavailable'] = 'This activity is not available right now.';

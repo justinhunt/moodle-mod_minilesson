@@ -21,12 +21,21 @@
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/log', 'minilessonitem_smartframe/widgethost'], function($, log, widgethost) {
+define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost'], function($, log, Ajax, widgethost) {
     "use strict";
 
     // These match itemtype::GRADE_* in PHP.
     var GRADE_RECORD = 1;
     var GRADE_USE = 2;
+
+    // Speaking. The text limit is the server's (external\speak::MAX_TEXT_LENGTH), checked here too so a bad request
+    // fails at once. A learner can use at most this many speak requests in one page view.
+    var MAX_SPEAK_TEXT = 300;
+    var MAX_SPEAK_REQUESTS = 100;
+    // Getting the audio, and playing it. A text of 300 characters, spoken slowly, is well within this.
+    var SPEAK_TIMEOUT_MS = 120000;
+    // The answers the server gives that the widget is told about as they are. Everything else is "failed".
+    var SPEAK_STATUS_CODES = {limit: 'limit', invalid: 'invalid'};
 
     return {
 
@@ -49,6 +58,21 @@ define(['jquery', 'core/log', 'minilessonitem_smartframe/widgethost'], function(
                 self.next_question();
             });
 
+            // What the widget may ask the lesson to do: the voices the item has, if the widget uses them.
+            self.voices = Array.isArray(itemdata.speakvoices) ? itemdata.speakvoices.slice() : [];
+            var actions = {};
+            if (self.voices.length) {
+                actions.speak = {
+                    timeout: SPEAK_TIMEOUT_MS,
+                    max: MAX_SPEAK_REQUESTS,
+                    // A new request stops the one that is playing.
+                    replace: true,
+                    run: function(params, context) {
+                        return self.speak(params, context.signal);
+                    },
+                };
+            }
+
             var iframe = $container.find("iframe.minilessonitem_smartframe_frame")[0];
             if (iframe && itemdata.widgeturl) {
                 self.widget = widgethost.mount(iframe, {
@@ -58,12 +82,91 @@ define(['jquery', 'core/log', 'minilessonitem_smartframe/widgethost'], function(
                     uiLanguage: itemdata.uilanguage,
                     gradeReporting: itemdata.gradepolicy === GRADE_RECORD || itemdata.gradepolicy === GRADE_USE,
                     resizes: itemdata.widgetresizes,
+                    offers: {speak: self.voices},
+                    actions: actions,
                     onGrade: function(score) {
                         log.debug('Widget score ' + score.earned + '/' + score.possible);
                         self.score = score;
                     },
                 });
             }
+        },
+
+        /**
+         * Speak some text for the widget, in one of the item's voices, and say when it has been played.
+         *
+         * Nothing here comes from the widget unchecked. The text is cleaned, the voice must be one the widget uses,
+         * and the server checks all of it again. The widget gets back only {played: true} or an error code.
+         *
+         * @param {Object} params what the widget sent: {text, voice (A or B, default A), slow (default false)}
+         * @param {AbortSignal} signal aborted when the request is cancelled, replaced or timed out, or the widget goes
+         * @return {Promise<Object>} resolves {played: true}; rejects {code}
+         */
+        speak: function(params, signal) {
+            var self = this;
+            var voice = params.voice === undefined ? 'A' : params.voice;
+            var slow = params.slow === undefined ? false : params.slow;
+            var text = widgethost.cleanText(params.text, MAX_SPEAK_TEXT, false);
+            if (typeof voice !== 'string' || self.voices.indexOf(voice) === -1 || typeof slow !== 'boolean' || !text) {
+                return Promise.reject({code: 'invalid'});
+            }
+
+            return new Promise(function(resolve, reject) {
+                var audio = null;
+                var done = false;
+                var finish = function(settle, value) {
+                    if (done) {
+                        return;
+                    }
+                    done = true;
+                    if (audio) {
+                        audio.pause();
+                        audio.removeAttribute('src');
+                        audio = null;
+                    }
+                    settle(value);
+                };
+                // Cancelled, replaced, timed out, or the widget is gone: stop at once, even if the audio is still coming.
+                signal.addEventListener('abort', function() {
+                    finish(reject, {code: 'cancelled'});
+                });
+                if (signal.aborted) {
+                    finish(reject, {code: 'cancelled'});
+                    return;
+                }
+
+                Ajax.call([{
+                    methodname: 'minilessonitem_smartframe_speak',
+                    args: {cmid: self.quizhelper.cmid, itemid: self.itemdata.id, voice: voice, text: text, slow: slow},
+                }])[0].then(function(response) {
+                    if (done) {
+                        return null;
+                    }
+                    var url = response && response.status === 'ok' ? response.url : '';
+                    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+                        var code = response && SPEAK_STATUS_CODES.hasOwnProperty(response.status)
+                            ? SPEAK_STATUS_CODES[response.status] : 'failed';
+                        finish(reject, {code: code});
+                        return null;
+                    }
+                    // The lesson plays it, not the widget, so the sandbox and its content security policy do not apply.
+                    audio = new Audio(url);
+                    audio.addEventListener('ended', function() {
+                        finish(resolve, {played: true});
+                    });
+                    audio.addEventListener('error', function() {
+                        finish(reject, {code: 'failed'});
+                    });
+                    return audio.play().catch(function(error) {
+                        // The browser refused to play without the learner doing something first.
+                        finish(reject, {code: error && error.name === 'NotAllowedError' ? 'denied' : 'failed'});
+                    });
+                }).catch(function(error) {
+                    // What the server or the network said is not passed on, only logged.
+                    log.debug(error);
+                    finish(reject, {code: 'failed'});
+                });
+            });
         },
 
         next_question: function() {
@@ -87,7 +190,11 @@ define(['jquery', 'core/log', 'minilessonitem_smartframe/widgethost'], function(
             if (score && self.itemdata.gradepolicy !== 0) {
                 stepdata.widgetscore = {earned: score.earned, possible: score.possible};
             }
-            // The widget is forgotten when do_next removes its frame from the page.
+            // Stop the widget's speech and forget it before the lesson moves on.
+            if (self.widget) {
+                self.widget.destroy();
+                self.widget = null;
+            }
             self.quizhelper.do_next(stepdata);
         }
     };
