@@ -417,8 +417,8 @@ and then downloads the file. When you compose a widget item for an import instea
 1. **Write the widget exactly as the guide says:** one self-contained HTML file that follows sections 2 to 8,
    with the manifest block (section 3) and the protocol code (section 6) in it from the start.
 2. **Let the teacher try it first if you can.** If you can show an HTML preview (an HTML artifact or canvas),
-   show it and make the changes they ask for before you import. Once imported, a teacher can only change a
-   widget by downloading its file and editing it with an AI tool.
+   show it and make the changes they ask for before you import. Once imported, every change means sending the
+   whole page again (see 7), so settle the design in the preview first.
 3. **Go through the export checklist (section 9)** and fix anything that fails.
 4. **Put the whole HTML file, as text, in the item's `widgethtml` field.** Escape it as any JSON string
    (quotes, backslashes, newlines). Never base64 it, and do not use the payload's `files` object for it.
@@ -428,9 +428,13 @@ and then downloads the file. When you compose a widget item for an import instea
    form.
 6. **Set the score fields:** for a widget that reports a score, set `gradepolicy` to 2 and `totalmarks` to the
    points it is worth in the lesson. For one with no score, leave `gradepolicy` at 0.
-7. **To change a widget that is already in a lesson,** export the lesson's items: an HTML widget comes back
-   with its page in `widgethtml`. Change it, keeping the manifest block and the protocol code, and import it.
-   The import adds a new item, so tell the teacher to delete the old one.
+7. **To change a widget that is already in a lesson,** do not export and import: an import only adds a new
+   item, and the old widget would stay. Read the item with `aigen_get_items`: an HTML widget comes back with its
+   page in `widgethtml`. Change the page, keeping the manifest block and the protocol code, and send the whole
+   changed page to `aigen_update_items` as `changes: {"widgethtml": "..."}`. It takes the place of the old widget
+   in the same item, and the item's other settings stay as they are. A page that fails the checks is refused
+   with the reason, and the old widget stays. A ZIP widget has no `widgethtml`: tell the teacher to upload the
+   changed ZIP on the item's form.
 
 The import checks the file the same way the upload form does, and refuses the item with the reason if
 anything is wrong (no manifest, invalid JSON, not UTF-8, too big, ...). Fix the file and import again.
