@@ -417,8 +417,8 @@ and then downloads the file. When you compose a widget item for an import instea
 1. **Write the widget exactly as the guide says:** one self-contained HTML file that follows sections 2 to 8,
    with the manifest block (section 3) and the protocol code (section 6) in it from the start.
 2. **Let the teacher try it first if you can.** If you can show an HTML preview (an HTML artifact or canvas),
-   show it and make the changes they ask for before you import. Once imported, every change means sending the
-   whole page again (see 7), so settle the design in the preview first.
+   show it and make the changes they ask for before you import. Once imported, a change is cheaper if it is
+   small (see 7), but a big redesign still means sending the whole page, so settle the design in the preview first.
 3. **Go through the export checklist (section 9)** and fix anything that fails.
 4. **Put the whole HTML file, as text, in the item's `widgethtml` field.** Escape it as any JSON string
    (quotes, backslashes, newlines). Never base64 it, and do not use the payload's `files` object for it.
@@ -432,9 +432,12 @@ and then downloads the file. When you compose a widget item for an import instea
    item, and the old widget would stay. Read the item with `aigen_get_items`: an HTML widget comes back with its
    page in `widgethtml`. Change the page, keeping the manifest block and the protocol code, and send the whole
    changed page to `aigen_update_items` as `changes: {"widgethtml": "..."}`. It takes the place of the old widget
-   in the same item, and the item's other settings stay as they are. A page that fails the checks is refused
-   with the reason, and the old widget stays. A ZIP widget has no `widgethtml`: tell the teacher to upload the
-   changed ZIP on the item's form.
+   in the same item, and the item's other settings stay as they are. For a small change, such as a word, a colour
+   or one function, send `edits` instead: `edits: [{"field": "widgethtml", "old_text": "...", "new_text": "..."}]`.
+   Each `old_text` must occur exactly once in the page as it is stored (copy it from what you read, with enough
+   around it to be unique), and the page that results is checked like any other. Use whole `changes` when you
+   rewrite a lot. A page that fails the checks is refused with the reason, and the old widget stays. A ZIP widget
+   has no `widgethtml`: tell the teacher to upload the changed ZIP on the item's form.
 
 The import checks the file the same way the upload form does, and refuses the item with the reason if
 anything is wrong (no manifest, invalid JSON, not UTF-8, too big, ...). Fix the file and import again.

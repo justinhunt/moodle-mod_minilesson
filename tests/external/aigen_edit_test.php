@@ -572,6 +572,250 @@ final class aigen_edit_test extends \advanced_testcase {
     }
 
     /**
+     * An edit replaces a piece of a text field and leaves the rest of the item as it was. It works on any item
+     * type, not only Smart Frame, and the result lists only the piece replaced.
+     */
+    public function test_edit_replaces_a_piece_of_a_text_field(): void {
+        [$before] = $this->import_items([$this->multichoice()]);
+
+        $result = $this->update([[
+            'itemid' => $before->id,
+            'edits' => [['field' => 'correctfeedback', 'old_text' => 'capital of', 'new_text' => 'chief city of']],
+        ]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $this->assertSame(1, $result['updated']);
+        $this->assertSame(
+            [['field' => 'correctfeedback', 'before' => 'capital of', 'after' => 'chief city of']],
+            $result['results'][0]['changes']
+        );
+        $this->assertSame('Paris is the chief city of France.', $this->get_items()->items[0]->correctfeedback);
+
+        $after = $this->item_record($before->id);
+        $this->assertCount(2, $this->changed_columns($before, $after), 'The text column and the modified time only');
+        $this->assertSame($before->name, $after->name);
+
+        // Beside changes of other fields.
+        $result = $this->update([[
+            'itemid' => $before->id,
+            'changes' => ['name' => 'Renamed'],
+            'edits' => [['field' => 'correctfeedback', 'old_text' => 'Paris is', 'new_text' => 'Lyon is']],
+        ]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $this->assertEqualsCanonicalizing(
+            ['correctfeedback', 'name'],
+            array_column($result['results'][0]['changes'], 'field')
+        );
+        $items = $this->get_items()->items[0];
+        $this->assertSame('Renamed', $items->name);
+        $this->assertSame('Lyon is the chief city of France.', $items->correctfeedback);
+    }
+
+    /**
+     * Text that is not there, or is there more than once, refuses the item and changes nothing.
+     */
+    public function test_edit_must_match_exactly_once(): void {
+        [$before] = $this->import_items([$this->multichoice()]);
+        $text = $this->get_items()->items[0]->text;
+        $this->assertSame('What is the capital of France?', $text);
+
+        $result = $this->update([['itemid' => $before->id,
+            'edits' => [['field' => 'text', 'old_text' => 'Spain', 'new_text' => 'Italy']]]]);
+        $this->assertSame('invalid', $result['results'][0]['status']);
+        $this->assertStringContainsString('not found', $result['results'][0]['message']);
+        $this->assertSame(1, $result['failed']);
+
+        // The letter a is in the text four times.
+        $result = $this->update([['itemid' => $before->id,
+            'edits' => [['field' => 'text', 'old_text' => 'a', 'new_text' => 'A']]]]);
+        $this->assertSame('invalid', $result['results'][0]['status']);
+        $this->assertStringContainsString('found 4 times', $result['results'][0]['message']);
+
+        // With replace_all, every one is replaced.
+        $result = $this->update([['itemid' => $before->id,
+            'edits' => [['field' => 'text', 'old_text' => 'a', 'new_text' => 'A', 'replace_all' => true]]]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $this->assertSame('WhAt is the cApitAl of FrAnce?', $this->get_items()->items[0]->text);
+    }
+
+    /**
+     * The edits of an item run in order, each on the result of the one before, and all apply or none do.
+     */
+    public function test_edits_run_in_order_and_all_or_none(): void {
+        [$before] = $this->import_items([$this->multichoice()]);
+
+        // The second edit finds text that only the first one made.
+        $result = $this->update([[
+            'itemid' => $before->id,
+            'edits' => [
+                ['field' => 'correctfeedback', 'old_text' => 'Paris is', 'new_text' => 'Lyon is'],
+                ['field' => 'correctfeedback', 'old_text' => 'Lyon is the', 'new_text' => 'Lyon was the'],
+                ['field' => 'text', 'old_text' => 'France', 'new_text' => 'Spain'],
+            ],
+        ]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $items = $this->get_items()->items[0];
+        $this->assertSame('Lyon was the capital of France.', $items->correctfeedback);
+        $this->assertSame('What is the capital of Spain?', $items->text);
+        // The pieces of one field are listed in order.
+        $changes = array_column($result['results'][0]['changes'], null, 'field');
+        $this->assertSame("Paris is\n...\nLyon is the", $changes['correctfeedback']['before']);
+        $this->assertSame("Lyon is\n...\nLyon was the", $changes['correctfeedback']['after']);
+
+        // A bad edit after good ones: nothing at all is applied.
+        $record = $this->item_record($before->id);
+        $result = $this->update([[
+            'itemid' => $before->id,
+            'edits' => [
+                ['field' => 'correctfeedback', 'old_text' => 'Lyon', 'new_text' => 'Nice'],
+                ['field' => 'text', 'old_text' => 'no such text', 'new_text' => 'x'],
+            ],
+        ]]);
+        $this->assertSame('invalid', $result['results'][0]['status']);
+        $this->assertStringContainsString('Edit 2', $result['results'][0]['message']);
+        $this->assertEquals($record, $this->item_record($before->id));
+    }
+
+    /**
+     * Edits that are not well formed, name a field the item has no text in, or clash with changes are refused.
+     */
+    public function test_refused_edits(): void {
+        [$before] = $this->import_items([$this->multichoice()]);
+        $record = $this->item_record($before->id);
+        $edit = ['field' => 'correctfeedback', 'old_text' => 'Paris', 'new_text' => 'Lyon'];
+
+        $cases = [
+            'same field in changes and edits' => [
+                ['changes' => ['correctfeedback' => 'Well done.'], 'edits' => [$edit]], 'both'],
+            'a field the item type does not have' => [
+                ['edits' => [['field' => 'nosuchfield'] + $edit]], 'no field "nosuchfield"'],
+            'a list, not text' => [
+                ['edits' => [['field' => 'answers', 'old_text' => 'Paris', 'new_text' => 'Lyon']]], 'no text'],
+            'a number, not text' => [
+                ['edits' => [['field' => 'hideanswertext', 'old_text' => '0', 'new_text' => '1']]], 'no text'],
+            'an empty old_text' => [['edits' => [['old_text' => ''] + $edit]], 'Edit 1'],
+            'no new_text' => [['edits' => [['field' => 'correctfeedback', 'old_text' => 'Paris']]], 'Edit 1'],
+            'a new_text that is not text' => [['edits' => [['new_text' => 5] + $edit]], 'Edit 1'],
+            'an edit that is not an object' => [['edits' => ['Paris']], 'Edit 1'],
+            'edits that are not a list' => [['edits' => 'Paris'], '"edits" must be a list'],
+            'edits that are an object' => [['edits' => $edit], '"edits" must be a list'],
+            'only an empty list' => [['edits' => []], 'needs an "itemid"'],
+            'too many' => [['edits' => array_fill(0, 101, $edit)], 'at most 100'],
+        ];
+        foreach ($cases as $name => [$update, $expected]) {
+            $result = $this->update([['itemid' => $before->id] + $update]);
+            $this->assertSame('invalid', $result['results'][0]['status'], $name);
+            $this->assertStringContainsString($expected, $result['results'][0]['message'], $name);
+            $this->assertSame(1, $result['failed'], $name);
+        }
+        $this->assertEquals($record, $this->item_record($before->id), 'Nothing was saved');
+
+        // The same edit, well formed, goes through.
+        $result = $this->update([['itemid' => $before->id, 'edits' => [$edit]]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+    }
+
+    /**
+     * A dry run reports the pieces an edit would replace, not the whole text, and saves nothing.
+     */
+    public function test_edit_dry_run_and_version_conflict(): void {
+        [$before] = $this->import_items([$this->multichoice()]);
+        $record = $this->item_record($before->id);
+        $edits = [['field' => 'correctfeedback', 'old_text' => 'capital of', 'new_text' => 'chief city of']];
+
+        $result = $this->update([['itemid' => $before->id, 'edits' => $edits]], true);
+        $this->assertTrue($result['dryrun']);
+        $this->assertSame('wouldupdate', $result['results'][0]['status']);
+        $this->assertSame('capital of', $result['results'][0]['changes'][0]['before']);
+        $this->assertSame('chief city of', $result['results'][0]['changes'][0]['after']);
+        $this->assertEquals($record, $this->item_record($before->id));
+
+        // An item changed since it was read is not edited, as with any other change.
+        $version = (int) $record->timemodified;
+        $this->update([['itemid' => $before->id, 'changes' => ['name' => 'Changed meanwhile']]]);
+        $result = $this->update([['itemid' => $before->id, 'version' => $version, 'edits' => $edits]]);
+        $this->assertSame('conflict', $result['results'][0]['status']);
+        $this->assertSame('Paris is the capital of France.', $this->get_items()->items[0]->correctfeedback);
+    }
+
+    /**
+     * An edit of a Smart Frame widget's page gives a new widget that is checked like a whole new page, and one
+     * that breaks the widget is refused and leaves the old one in place.
+     */
+    public function test_edit_smartframe_widget(): void {
+        $fs = get_file_storage();
+        $contextid = \context_module::instance($this->cm->id)->id;
+        $itemclass = \minilessonitem_smartframe\itemtype::class;
+        [$before] = $this->import_items([[
+            'type' => 'smartframe',
+            'name' => 'A widget',
+            'gradepolicy' => 0,
+            'uilanguage' => 'auto',
+            'widgethtml' => $this->widget_html('First version'),
+        ]]);
+        $revision = $before->{$itemclass::REVISION};
+        $this->assertNotEmpty($revision);
+
+        $result = $this->update([['itemid' => $before->id, 'edits' => [
+            ['field' => 'widgethtml', 'old_text' => '<p>First version</p>', 'new_text' => '<p>Second version</p>'],
+        ]]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $this->assertSame(
+            [['field' => 'widgethtml', 'before' => '<p>First version</p>', 'after' => '<p>Second version</p>']],
+            $result['results'][0]['changes']
+        );
+        $after = $this->item_record($before->id);
+        $this->assertNotSame($revision, $after->{$itemclass::REVISION});
+        $files = $fs->get_area_files($contextid, constants::M_COMPONENT, $itemclass::FILE, $before->id, 'id', false);
+        $this->assertCount(1, $files);
+        $this->assertSame($this->widget_html('Second version'), reset($files)->get_content());
+        $this->assertSame($this->widget_html('Second version'), $this->get_items()->items[0]->widgethtml);
+
+        // An edit that takes away the manifest is refused with the reason, and the widget in place stays.
+        $result = $this->update([['itemid' => $before->id, 'edits' => [
+            ['field' => 'widgethtml', 'old_text' => 'poodll-widget-manifest', 'new_text' => 'not-the-manifest'],
+        ]]]);
+        $this->assertSame('invalid', $result['results'][0]['status']);
+        $this->assertNotSame('', $result['results'][0]['message']);
+        $this->assertSame($this->widget_html('Second version'), $this->get_items()->items[0]->widgethtml);
+        $this->assertSame($after->{$itemclass::REVISION}, $this->item_record($before->id)->{$itemclass::REVISION});
+
+        // Text that is not in the page, such as what an out of date copy held, is refused.
+        $result = $this->update([['itemid' => $before->id, 'edits' => [
+            ['field' => 'widgethtml', 'old_text' => 'First version', 'new_text' => 'x'],
+        ]]]);
+        $this->assertSame('invalid', $result['results'][0]['status']);
+        $this->assertStringContainsString('not found', $result['results'][0]['message']);
+    }
+
+    /**
+     * A page stored with Windows line ends is found by an old_text written with the usual ones.
+     */
+    public function test_edit_text_with_windows_line_ends(): void {
+        $itemclass = \minilessonitem_smartframe\itemtype::class;
+        $crlf = str_replace("\n", "\r\n", $this->widget_html('First version'));
+        [$before] = $this->import_items([[
+            'type' => 'smartframe',
+            'name' => 'A widget',
+            'gradepolicy' => 0,
+            'uilanguage' => 'auto',
+            'widgethtml' => $crlf,
+        ]]);
+        $this->assertStringContainsString("\r\n", $this->get_items()->items[0]->widgethtml);
+
+        $result = $this->update([['itemid' => $before->id, 'edits' => [[
+            'field' => 'widgethtml',
+            'old_text' => "</head>\n<body><p>First version</p>",
+            'new_text' => "</head>\n<body><p>Second version</p>",
+        ]]]]);
+        $this->assertSame('updated', $result['results'][0]['status'], $result['results'][0]['message']);
+        $this->assertSame(
+            str_replace("\n", "\r\n", $this->widget_html('Second version')),
+            $this->get_items()->items[0]->widgethtml
+        );
+        $this->assertNotSame($before->{$itemclass::REVISION}, $this->item_record($before->id)->{$itemclass::REVISION});
+    }
+
+    /**
      * Updates need the manage capability, and reads the export capability.
      */
     public function test_capabilities(): void {

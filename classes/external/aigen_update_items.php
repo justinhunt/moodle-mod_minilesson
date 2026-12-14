@@ -26,7 +26,8 @@ use mod_minilesson\constants;
 use mod_minilesson\local\aigen\itemeditor;
 
 /**
- * Changes fields of existing items of a minilesson, leaving the rest of each item as it is.
+ * Changes fields of existing items of a minilesson, leaving the rest of each item as it is. A field's text can be
+ * changed as a whole, or by edits that find and replace pieces of it.
  *
  * @package    mod_minilesson
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
@@ -48,8 +49,14 @@ class aigen_update_items extends external_api {
                 . '"itemid" and "version" come from aigen_get_items. "changes" holds only the fields to change, '
                 . 'named and formatted as aigen_fetch_item_type_details documents for that item type; every '
                 . 'field you leave out keeps its stored value. "version" is optional: when given, the item is '
-                . 'not changed if someone else has edited it since you read it. The item type and media files '
-                . 'cannot be changed.'
+                . 'not changed if someone else has edited it since you read it. To change a little of a long '
+                . 'text (a sentence in a page of HTML, a reading passage, a dialog), send "edits" instead of the '
+                . 'whole field, beside or instead of "changes": [{"itemid": 123, "version": 1731234567, "edits": '
+                . '[{"field": "widgethtml", "old_text": "Check answer", "new_text": "Check", "replace_all": false}]}]. '
+                . 'Each "old_text" must occur exactly once in the field as it is stored now, or the edit is refused '
+                . '(set "replace_all" to true to replace every occurrence). The edits of an item run in order and '
+                . 'all apply or none do. A field goes in "changes" or in "edits", not both. In the result, a field '
+                . 'changed by edits shows only the pieces replaced. The item type and media files cannot be changed.'
             ),
             'dryrun' => new external_value(
                 PARAM_BOOL,
@@ -110,12 +117,20 @@ class aigen_update_items extends external_api {
         foreach ($updates as $update) {
             $itemid = is_object($update) ? (int) ($update->itemid ?? 0) : 0;
             $changes = is_object($update) ? ($update->changes ?? null) : null;
-            if (!$itemid || !is_object($changes)) {
+            $edits = is_object($update) ? ($update->edits ?? null) : null;
+            // An update holds "changes", "edits" or both.
+            $message = '';
+            if (!$itemid || ($changes !== null && !is_object($changes)) || ($changes === null && empty($edits))) {
+                $message = get_string('edit:badupdate', constants::M_COMPONENT);
+            } else if ($edits !== null && !is_array($edits)) {
+                $message = get_string('edit:badedits', constants::M_COMPONENT);
+            }
+            if ($message !== '') {
                 $response['failed']++;
                 $response['results'][] = [
                     'itemid' => $itemid,
                     'status' => itemeditor::STATUS_INVALID,
-                    'message' => get_string('edit:badupdate', constants::M_COMPONENT),
+                    'message' => $message,
                     'version' => 0,
                     'changes' => [],
                     'warnings' => [],
@@ -123,7 +138,13 @@ class aigen_update_items extends external_api {
                 continue;
             }
             $version = empty($update->version) ? null : (int) $update->version;
-            $result = $editor->update_item($itemid, $changes, $version, !empty($params['dryrun']));
+            $result = $editor->update_item(
+                $itemid,
+                $changes ?? new \stdClass(),
+                $version,
+                !empty($params['dryrun']),
+                $edits ?? []
+            );
 
             if (in_array($result->status, [itemeditor::STATUS_UPDATED, itemeditor::STATUS_WOULDUPDATE])) {
                 $response['updated']++;

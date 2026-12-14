@@ -387,7 +387,8 @@ $functions = [
             'methodname' => 'execute',
             'description' => 'Changes fields of existing items of a minilesson. Send only the fields to change, by '
                 . 'their import field names; every other field of the item, and its media, stays as it is. Read the '
-                . 'items with aigen_get_items first. Run it with dryrun=true and show the user the changes before '
+                . 'items with aigen_get_items first. To change a little of a long text, send edits (find and replace) '
+                . 'instead of the whole field. Run it with dryrun=true and show the user the changes before '
                 . 'applying them. Do not use aigen_import_items_json to change an existing item: that adds a new one.',
             'type' => 'write',
             'capabilities' => 'mod/minilesson:manage',

@@ -57,6 +57,15 @@ class itemeditor {
     /** @var string What stands in for the content of a file when a read leaves files out. */
     const FILE_PLACEHOLDER = 'QQQQ';
 
+    /** @var int The most edits (find and replace inside a text field) one item takes in one update. */
+    const MAX_EDITS = 100;
+
+    /** @var string[] The key column types an edit can be made in: the ones that hold text. */
+    const EDITABLE_TEXT_TYPES = ['string', 'text'];
+
+    /** @var string What separates the pieces of a text field's edits when a change is reported. */
+    const EDIT_SEPARATOR = "\n...\n";
+
     /** @var string[] The TTS dialog and the options stored packed alongside it. */
     const DIALOG_FIELDS = [
         constants::TTSDIALOG,
@@ -750,10 +759,20 @@ class itemeditor {
      * @param \stdClass $changes the new value of each field to change, by import field name
      * @param int|null $version the version the caller read. If the item has changed since, nothing is saved.
      * @param bool $dryrun work out and report the changes without saving them
+     * @param array $edits find and replace inside a text field, as {field, old_text, new_text, replace_all}.
+     *        They are applied to the field's stored text, in order and all or none, and then count as a change of
+     *        that field, so a text is checked and saved the same way however it was changed.
      * @return \stdClass with itemid, status (a STATUS_ constant), message, version (as stored after the call),
-     *         changes (an array of {field, before, after}) and warnings (an array of strings)
+     *         changes (an array of {field, before, after}) and warnings (an array of strings). For a field changed
+     *         by edits, before and after hold only the pieces that were replaced.
      */
-    public function update_item(int $itemid, \stdClass $changes, ?int $version = null, bool $dryrun = false): \stdClass {
+    public function update_item(
+        int $itemid,
+        \stdClass $changes,
+        ?int $version = null,
+        bool $dryrun = false,
+        array $edits = []
+    ): \stdClass {
         global $DB;
 
         $result = (object) [
@@ -830,6 +849,14 @@ class itemeditor {
             }
             unset($changes->type);
         }
+        $shown = [];
+        if ($edits) {
+            [$editerror, $shown] = $this->apply_edits($edits, $full, $changes, $coldefs, $aliases);
+            if ($editerror !== '') {
+                $result->message = $editerror;
+                return $result;
+            }
+        }
         foreach ($changes as $field => $value) {
             $coldef = $coldefs[$field] ?? null;
             if ($coldef && in_array($coldef['type'], ['file', 'anonymousfile'])) {
@@ -890,8 +917,8 @@ class itemeditor {
                 $changedcols[$dbname] = true;
                 $result->changes[] = (object) [
                     'field' => $field,
-                    'before' => self::display($before),
-                    'after' => self::display($value),
+                    'before' => $shown[$field]['before'] ?? self::display($before),
+                    'after' => $shown[$field]['after'] ?? self::display($value),
                 ];
             }
         }
@@ -1008,6 +1035,86 @@ class itemeditor {
         $result->status = self::STATUS_UPDATED;
         $result->version = $newversion;
         return $result;
+    }
+
+    /**
+     * Apply edits (find and replace inside a text field) to the item's current text.
+     *
+     * The edits of an item run in order, each on the result of the one before, and all apply or none do. For
+     * each edited field the new whole text is put in $changes, as if the caller had sent it, so the rest of
+     * update_item() checks and saves it as it does any change. The text is found only in the stored field: an
+     * edit made from an out of date copy fails to match, rather than undoing someone else's change.
+     *
+     * @param array $edits the edits as sent
+     * @param \stdClass $full the item as an export gives it
+     * @param \stdClass $changes the changes by field name. A field edited here is set to its new text.
+     * @param array $coldefs the item type's key columns, by field name
+     * @param array $aliases the item type's field name aliases, by alias
+     * @return array [string the reason the edits were refused, or '', array by field of the pieces replaced:
+     *         ['before' => text, 'after' => text]]
+     */
+    protected function apply_edits(array $edits, \stdClass $full, \stdClass $changes, array $coldefs, array $aliases): array {
+        if (count($edits) > self::MAX_EDITS) {
+            return [get_string('edit:edittoomany', constants::M_COMPONENT, self::MAX_EDITS), []];
+        }
+
+        $texts = [];
+        $pieces = [];
+        foreach (array_values($edits) as $index => $edit) {
+            $number = $index + 1;
+            $field = is_object($edit) ? ($edit->field ?? null) : null;
+            $old = is_object($edit) ? ($edit->old_text ?? null) : null;
+            $new = is_object($edit) ? ($edit->new_text ?? null) : null;
+            if (!is_string($field) || trim($field) === '' || !is_string($old) || $old === '' || !is_string($new)) {
+                return [get_string('edit:badedit', constants::M_COMPONENT, $number), []];
+            }
+            $field = $aliases[$field] ?? $field;
+            $a = (object) ['number' => $number, 'field' => s($field)];
+            if (!isset($coldefs[$field])) {
+                return [get_string('edit:editunknownfield', constants::M_COMPONENT, $a), []];
+            }
+            if (property_exists($changes, $field)) {
+                return [get_string('edit:editboth', constants::M_COMPONENT, s($field)), []];
+            }
+            if (!array_key_exists($field, $texts)) {
+                // Only fields the item type declares as text. A number, a list or a voice is changed in "changes".
+                $stored = $full->{$field} ?? null;
+                if (!in_array($coldefs[$field]['type'] ?? '', self::EDITABLE_TEXT_TYPES, true) || !is_string($stored)) {
+                    return [get_string('edit:editnotext', constants::M_COMPONENT, $a), []];
+                }
+                $texts[$field] = $stored;
+                $pieces[$field] = ['before' => [], 'after' => []];
+            }
+
+            // A text stored with Windows line ends is found by an old_text that has the usual ones.
+            if (strpos($texts[$field], "\r\n") !== false && strpos($old, "\n") !== false && strpos($old, "\r") === false) {
+                $old = str_replace("\n", "\r\n", $old);
+                if (strpos($new, "\r") === false) {
+                    $new = str_replace("\n", "\r\n", $new);
+                }
+            }
+            $count = substr_count($texts[$field], $old);
+            if ($count === 0) {
+                return [get_string('edit:editnotfound', constants::M_COMPONENT, $a), []];
+            }
+            if ($count > 1 && empty($edit->replace_all)) {
+                $a->count = $count;
+                return [get_string('edit:editmany', constants::M_COMPONENT, $a), []];
+            }
+            $texts[$field] = str_replace($old, $new, $texts[$field]);
+            $pieces[$field]['before'][] = $old;
+            $pieces[$field]['after'][] = $new;
+        }
+
+        $shown = [];
+        foreach ($texts as $field => $text) {
+            $changes->{$field} = $text;
+            $shown[$field] = [
+                'before' => implode(self::EDIT_SEPARATOR, $pieces[$field]['before']),
+                'after' => implode(self::EDIT_SEPARATOR, $pieces[$field]['after']),
+            ];
+        }
+        return ['', $shown];
     }
 
     /**

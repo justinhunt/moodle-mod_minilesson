@@ -246,6 +246,7 @@ $agentinstructions = <<<JSON
             "how": [
                 "Read with aigen_get_items. Ask for the item ids and fields you need; a whole lesson can be large. Each item comes with its itemid and version.",
                 "Send aigen_update_items only the fields you mean to change, in 'changes'. Every field you leave out keeps its stored value, and so do the item's media and voices. Never send back a whole item you read.",
+                "To change a little of a long text (a sentence in a page of HTML, a reading passage, a dialog), send 'edits' instead of the whole field: each edit is {field, old_text, new_text}, and old_text must occur exactly once in the field as it is stored. Copy it exactly from your read of the item. The edits of an item all apply or none do, and one made from an out of date copy is refused, not applied over someone else's change. A field goes in 'changes' or in 'edits', not both.",
                 "Field names and formats are those of the item's type: call aigen_fetch_item_type_details for the type before changing a field you have not seen documented in this conversation.",
                 "Pass the version you read. If the item comes back as 'conflict', someone has edited it since: read it again before deciding what to do.",
                 "First call aigen_update_items with dryrun=true and show the user the before and after of each change. Apply it (dryrun=false) once they approve, unless they have said to just go ahead.",
