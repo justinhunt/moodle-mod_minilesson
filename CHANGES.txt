@@ -1,4 +1,7 @@
-Version 1.1.66 (Build 2026121401)
+Version 1.1.66 (Build 2026121402)
+- Smart Frame: groundwork for pages that ask the lesson to do things for them, such as speaking. A page can now send a
+  request and get an answer, and any text a page sends is cleaned before it is used. Pages are not offered anything
+  yet, so you will see no change.
 - AI assistants can now change one piece of a long text without sending all of it again, for example one sentence in a
   Smart Frame widget page. The aigen_update_items web service takes "edits": each names a field, the text to find and the
   new text. The text to find must occur exactly once. If one edit of an item fails, none of its edits are applied.

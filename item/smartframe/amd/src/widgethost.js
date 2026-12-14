@@ -19,7 +19,9 @@
  * One message listener serves every widget on the page. A message is only acted on when it comes from a
  * mounted widget's own frame, in the protocol's format, and (after the hello) with that widget's current
  * instance id. Widgets run untrusted code, so nothing in a message is ever run or put into the page as HTML:
- * the host only resizes the frame and hands on a checked score.
+ * the host resizes the frame, hands on a checked score and, when the lesson offers them, runs the actions a
+ * widget asks for (see Widget.handleRequest()). Text that comes from a widget goes through cleanText() before
+ * anything uses it.
  *
  * Widgets are served with a sandbox policy that gives them an opaque origin, so their messages arrive with
  * the origin "null". "null" proves nothing on its own (any sandboxed frame has it), so the sender is known by
@@ -50,6 +52,42 @@ const FOLLOW_WINDOW_MS = 500;
 // How long a suspected follow waits for another report before the frame is moved to it anyway.
 const PROBE_DELAY_MS = 250;
 
+// Requests from a widget (see Widget.handleRequest()).
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+const ACTION_PATTERN = /^[a-z][A-Za-z0-9]{0,29}$/;
+// What may be asked at once: one request per action, and this many in all.
+const MAX_PENDING = 4;
+// The most a request's params may hold: JSON length, nesting depth and values.
+const MAX_PARAMS_LENGTH = 4096;
+const MAX_PARAMS_DEPTH = 4;
+const MAX_PARAMS_NODES = 500;
+// The most a result may hold when it is sent back, as JSON.
+const MAX_RESULT_LENGTH = 20000;
+const MIN_ACTION_TIMEOUT_MS = 1000;
+const MAX_ACTION_TIMEOUT_MS = 120000;
+// Names that are never accepted as keys of a widget's object.
+const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
+// The codes a response can carry, and the fixed text for each. The text is for a developer's console. It is
+// never taken from a server, a speech service or an error, because those could be made to say anything.
+const ERROR_MESSAGES = {
+    unsupported: 'This action is not available here.',
+    invalid: 'The request was not valid.',
+    busy: 'Too many requests at once.',
+    limit: 'A limit was reached.',
+    cancelled: 'The request was cancelled.',
+    denied: 'Permission was refused.',
+    failed: 'The request failed.',
+};
+
+// The text cleaner, which is also written in PHP (classes/local/widgettext.php, the one that counts).
+// Keep the two the same: both are tested against tests/fixtures/hostile.json.
+const MAX_SUMMARY = 200;
+const MAX_ROWS = 20;
+const MAX_LABEL = 80;
+const MAX_VALUE = 200;
+const READ_FACTOR = 10;
+const READ_MINIMUM = 1000;
+
 /** @type {Set<Widget>} The mounted widgets. */
 const widgets = new Set();
 let listening = false;
@@ -76,6 +114,208 @@ const newInstanceId = () => {
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
+ * Is this a plain object, made by an object literal or JSON, and not a Map, a Date or the like?
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+const isPlainObject = (value) => {
+    if (!isObject(value)) {
+        return false;
+    }
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+};
+
+/**
+ * The value of an object's own property, or undefined. Never reads anything inherited.
+ *
+ * @param {Object} object
+ * @param {string} key
+ * @returns {*}
+ */
+const own = (object, key) => (Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined);
+
+/**
+ * Clean one piece of text that a widget sent. The same rules as widgettext::clean_text() in PHP, which is the
+ * version that counts: this one only stops a bad message early.
+ *
+ * Anything but a string is refused. Every kind of space becomes a plain space; control, format (text direction
+ * overrides, zero-width characters), surrogate, private use and unassigned characters go; "<" and ">" go. Strict
+ * text (anything shown on a page) also loses links (a word, a colon and more text), "www." addresses and bare
+ * domain names. Text that will be spoken is not strict. Spaces are then collapsed and the text is cut to max
+ * characters.
+ *
+ * @param {*} value what the widget sent
+ * @param {number} max the most characters to keep
+ * @param {boolean} [strict] true for text that is shown, false for text that is spoken
+ * @returns {string|null} the clean text (possibly empty), or null if the value is not a string
+ */
+export const cleanText = (value, max, strict = true) => {
+    if (typeof value !== 'string' || !Number.isInteger(max) || max < 1) {
+        return null;
+    }
+    const limit = Math.max(max * READ_FACTOR, READ_MINIMUM);
+    // Two UTF-16 units per character is the most there can be, so this never cuts short of the limit.
+    let text = Array.from(value.length > limit * 2 ? value.slice(0, limit * 2) : value).slice(0, limit).join('');
+
+    text = text.replace(/[\t\n\r\f\v\u0085\p{Z}]+/gu, ' ');
+    text = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}]+/gu, '');
+    text = text.replace(/[<>]/g, '');
+    if (strict) {
+        text = text.replace(/[a-z][a-z0-9+.\-]*:\S+/giu, ' ');
+        text = text.replace(/www\.\S*/giu, ' ');
+        text = text.replace(/\S*[\p{L}\p{N}]\.\p{L}{2,}\S*/gu, ' ');
+    }
+    text = text.replace(/ {2,}/g, ' ').trim();
+    return Array.from(text).slice(0, max).join('').trim();
+};
+
+/**
+ * Clean the details a widget sends for the review page: {summary, rows: [{label, value, ok}]}. The result has
+ * exactly that shape, built field by field. Anything out of shape is refused whole, never repaired. The same
+ * as widgettext::clean_details() in PHP.
+ *
+ * @param {*} value what the widget sent
+ * @returns {{summary: string, rows: Array<{label: string, value: string, ok: (boolean|null)}>}|null}
+ */
+export const cleanDetails = (value) => {
+    if (!isPlainObject(value)) {
+        return null;
+    }
+    let summary = '';
+    const sentSummary = own(value, 'summary');
+    if (sentSummary !== undefined && sentSummary !== null) {
+        summary = cleanText(sentSummary, MAX_SUMMARY);
+        if (summary === null) {
+            return null;
+        }
+    }
+    const rows = [];
+    const sentRows = own(value, 'rows');
+    if (sentRows !== undefined && sentRows !== null) {
+        if (!Array.isArray(sentRows) || sentRows.length > MAX_ROWS) {
+            return null;
+        }
+        for (const item of sentRows) {
+            if (!isPlainObject(item)) {
+                return null;
+            }
+            const label = cleanText(own(item, 'label'), MAX_LABEL);
+            const sentValue = own(item, 'value');
+            const text = sentValue === undefined || sentValue === null ? '' : cleanText(sentValue, MAX_VALUE);
+            let ok = own(item, 'ok');
+            ok = ok === undefined ? null : ok;
+            if (label === null || text === null || (ok !== null && typeof ok !== 'boolean')) {
+                return null;
+            }
+            rows.push({label: label, value: text, ok: ok});
+        }
+    }
+    return {summary: summary, rows: rows};
+};
+
+const INVALID = Symbol('invalid');
+
+/**
+ * Copy a request's params into a new, plain value, or say they are not acceptable. Only objects made of plain
+ * objects, arrays, strings, finite numbers, booleans and null get through, nested at most MAX_PARAMS_DEPTH deep,
+ * with at most MAX_PARAMS_NODES values and MAX_PARAMS_LENGTH characters of JSON, and with no key that could
+ * reach the prototype. The copy is made value by value, so nothing the widget built (a getter, a prototype)
+ * comes along. The strings in it are still the widget's: an action cleans each one it uses with cleanText().
+ *
+ * @param {*} value the params as the widget sent them
+ * @returns {Object|null} the copy, or null if the params are not acceptable
+ */
+const copyParams = (value) => {
+    let nodes = 0;
+    const copy = (item, depth) => {
+        if (++nodes > MAX_PARAMS_NODES) {
+            return INVALID;
+        }
+        if (item === null || typeof item === 'boolean' || typeof item === 'string') {
+            return item;
+        }
+        if (typeof item === 'number') {
+            return Number.isFinite(item) ? item : INVALID;
+        }
+        if (depth >= MAX_PARAMS_DEPTH) {
+            return INVALID;
+        }
+        if (Array.isArray(item)) {
+            const list = [];
+            for (let i = 0; i < item.length; i++) {
+                const entry = copy(item[i], depth + 1);
+                if (entry === INVALID) {
+                    return INVALID;
+                }
+                list.push(entry);
+            }
+            return list;
+        }
+        if (isPlainObject(item)) {
+            const object = {};
+            for (const key of Object.keys(item)) {
+                const entry = FORBIDDEN_KEYS.includes(key) ? INVALID : copy(item[key], depth + 1);
+                if (entry === INVALID) {
+                    return INVALID;
+                }
+                object[key] = entry;
+            }
+            return object;
+        }
+        return INVALID;
+    };
+    if (!isPlainObject(value)) {
+        return null;
+    }
+    const result = copy(value, 0);
+    if (result === INVALID || JSON.stringify(result).length > MAX_PARAMS_LENGTH) {
+        return null;
+    }
+    return result;
+};
+
+/**
+ * Check the actions a lesson offers a widget, and keep the well-formed ones. An action is
+ * {run: async (params, {signal}) => result, timeout: milliseconds, max: most requests per page view (optional)}.
+ *
+ * @param {Object} [actions] by action name
+ * @returns {Map<string, Object>}
+ */
+const normalizeActions = (actions) => {
+    const known = new Map();
+    if (!isPlainObject(actions)) {
+        return known;
+    }
+    for (const name of Object.keys(actions)) {
+        const action = actions[name];
+        if (!ACTION_PATTERN.test(name) || !isPlainObject(action) || typeof action.run !== 'function'
+                || !Number.isInteger(action.timeout) || action.timeout < MIN_ACTION_TIMEOUT_MS
+                || action.timeout > MAX_ACTION_TIMEOUT_MS
+                || (action.max !== undefined && (!Number.isInteger(action.max) || action.max < 1))) {
+            log.debug('Widget action ignored: it is not well formed');
+            continue;
+        }
+        known.set(name, {run: action.run, timeout: action.timeout, max: action.max ?? null});
+    }
+    return known;
+};
+
+/**
+ * What the lesson tells the widget it offers: which voices it can speak with, and whether it can listen and
+ * take details. Anything else in what was given is dropped.
+ *
+ * @param {Object} [offers]
+ * @returns {{speak: string[], listen: boolean, details: boolean}}
+ */
+const normalizeOffers = (offers) => {
+    const given = isPlainObject(offers) ? offers : {};
+    const speak = Array.isArray(given.speak) ? ['A', 'B'].filter((voice) => given.speak.includes(voice)) : [];
+    return {speak: speak, listen: given.listen === true, details: given.details === true};
+};
+
+/**
  * One widget frame on the page.
  */
 class Widget {
@@ -91,6 +331,12 @@ class Widget {
         this.gradeReporting = !!options.gradeReporting;
         this.onReady = options.onReady || (() => null);
         this.onGrade = options.onGrade || (() => null);
+        this.actions = normalizeActions(options.actions);
+        this.offers = normalizeOffers(options.offers);
+        // Requests that have been accepted and not answered yet, by request id.
+        this.pending = new Map();
+        // How many requests of each action have been accepted in this page view.
+        this.used = new Map();
         this.instanceId = null;
         this.ready = false;
         this.height = options.resizes === false ? NORESIZE_HEIGHT : INITIAL_HEIGHT;
@@ -226,10 +472,12 @@ class Widget {
             this.instanceId = newInstanceId();
             this.ready = false;
             this.resetHeightTracking();
+            this.dropRequests();
             this.send('init', {
                 uiLanguage: this.uiLanguage,
                 parentOrigin: this.parentOrigin,
                 gradeReportingEnabled: this.gradeReporting,
+                capabilities: this.offers,
             });
             return;
         }
@@ -268,10 +516,171 @@ class Widget {
                 this.onGrade({earned: earned, possible: possible});
                 break;
             }
+            case 'request':
+                this.handleRequest(payload);
+                break;
+            case 'cancel':
+                this.handleCancel(payload);
+                break;
             default:
                 // Unknown types are ignored, so later protocol additions do not break this host.
                 break;
         }
+    }
+
+    /**
+     * Answer a request.
+     *
+     * @param {string} requestId
+     * @param {boolean} ok
+     * @param {Object|string} outcome the result (an object) if ok, otherwise an error code
+     */
+    respond(requestId, ok, outcome) {
+        if (ok) {
+            this.send('response', {requestId: requestId, ok: true, result: outcome});
+            return;
+        }
+        const code = Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, outcome) ? outcome : 'failed';
+        this.send('response', {requestId: requestId, ok: false, error: {code: code, message: ERROR_MESSAGES[code]}});
+    }
+
+    /**
+     * A widget asks the lesson to do something it cannot do itself, such as play speech.
+     *
+     * The request is {requestId, action, params}. The host checks all of it before anything runs: the id and
+     * action name have fixed patterns, the action must be one this lesson offers, the params are copied
+     * through copyParams(), a widget may have one request per action and four in all open at once, and an
+     * action may limit how many a page view can make. The action runs with a time limit and can be stopped
+     * (its signal), by a cancel, the time limit, a reload of the widget or the widget being removed. The
+     * answer is {requestId, ok, result} or {requestId, ok: false, error: {code, message}} where the message
+     * is one of ERROR_MESSAGES: text from the action or from a server never reaches the widget.
+     *
+     * @param {Object} payload the message's payload, as the widget sent it
+     */
+    handleRequest(payload) {
+        const requestId = own(payload, 'requestId');
+        if (typeof requestId !== 'string' || !REQUEST_ID_PATTERN.test(requestId)) {
+            // There is no usable id to answer to.
+            log.debug('Widget request ignored: no valid request id');
+            return;
+        }
+        if (this.pending.has(requestId)) {
+            this.respond(requestId, false, 'invalid');
+            return;
+        }
+        const name = own(payload, 'action');
+        if (typeof name !== 'string' || !ACTION_PATTERN.test(name)) {
+            this.respond(requestId, false, 'invalid');
+            return;
+        }
+        const action = this.actions.get(name);
+        if (!action) {
+            this.respond(requestId, false, 'unsupported');
+            return;
+        }
+        const sentParams = own(payload, 'params');
+        const params = sentParams === undefined ? {} : copyParams(sentParams);
+        if (params === null) {
+            this.respond(requestId, false, 'invalid');
+            return;
+        }
+        const open = Array.from(this.pending.values());
+        if (open.length >= MAX_PENDING || open.some((entry) => entry.action === name)) {
+            this.respond(requestId, false, 'busy');
+            return;
+        }
+        const used = this.used.get(name) || 0;
+        if (action.max !== null && used >= action.max) {
+            this.respond(requestId, false, 'limit');
+            return;
+        }
+        this.used.set(name, used + 1);
+
+        const controller = new AbortController();
+        const entry = {action: name, instanceId: this.instanceId, controller: controller, timer: null};
+        entry.timer = setTimeout(() => this.settle(requestId, entry, false, 'failed'), action.timeout);
+        this.pending.set(requestId, entry);
+        Promise.resolve()
+            .then(() => action.run(params, {signal: controller.signal}))
+            .then((result) => this.finish(requestId, entry, result))
+            .catch((error) => {
+                // Only a code from the list is passed on. The error's own text never is.
+                const code = isObject(error) && typeof error.code === 'string' ? error.code : 'failed';
+                this.settle(requestId, entry, false, code);
+            });
+    }
+
+    /**
+     * An action has finished. Check what it gave, and answer.
+     *
+     * @param {string} requestId
+     * @param {Object} entry the pending request
+     * @param {*} result what the action returned
+     */
+    finish(requestId, entry, result) {
+        let copy = null;
+        try {
+            const json = JSON.stringify(result === undefined ? {} : result);
+            if (typeof json === 'string' && json.length <= MAX_RESULT_LENGTH) {
+                copy = JSON.parse(json);
+            }
+        } catch (e) {
+            copy = null;
+        }
+        if (isPlainObject(copy)) {
+            this.settle(requestId, entry, true, copy);
+        } else {
+            this.settle(requestId, entry, false, 'failed');
+        }
+    }
+
+    /**
+     * End a pending request and answer it, if it is still waiting and the widget it came from is still there.
+     * An answer is only ever sent once.
+     *
+     * @param {string} requestId
+     * @param {Object} entry the pending request
+     * @param {boolean} ok
+     * @param {Object|string} outcome the result if ok, otherwise an error code
+     */
+    settle(requestId, entry, ok, outcome) {
+        if (this.pending.get(requestId) !== entry) {
+            return;
+        }
+        this.pending.delete(requestId);
+        clearTimeout(entry.timer);
+        entry.controller.abort();
+        if (this.instanceId && this.instanceId === entry.instanceId) {
+            this.respond(requestId, ok, outcome);
+        }
+    }
+
+    /**
+     * The widget gives up on a request. If it is still waiting, it is stopped and answered as cancelled.
+     *
+     * @param {Object} payload the message's payload, {requestId}
+     */
+    handleCancel(payload) {
+        const requestId = own(payload, 'requestId');
+        if (typeof requestId !== 'string' || !REQUEST_ID_PATTERN.test(requestId)) {
+            return;
+        }
+        const entry = this.pending.get(requestId);
+        if (entry) {
+            this.settle(requestId, entry, false, 'cancelled');
+        }
+    }
+
+    /**
+     * Stop every pending request without answering. Used when the widget reloads or is removed: there is no
+     * longer a widget that asked, so nobody can read an answer.
+     */
+    dropRequests() {
+        this.pending.forEach((entry) => {
+            clearTimeout(entry.timer);
+            entry.controller.abort();
+        });
+        this.pending.clear();
     }
 
     /**
@@ -288,6 +697,7 @@ class Widget {
      */
     destroy() {
         widgets.delete(this);
+        this.dropRequests();
         this.instanceId = null;
         clearTimeout(this.probeTimer);
         this.probeTimer = null;
@@ -374,6 +784,10 @@ const stopListening = () => {
  * @param {string} options.uiLanguage the interface language for the widget
  * @param {boolean} options.gradeReporting whether the widget should report a score
  * @param {boolean} [options.resizes] false if the widget says it does not report its height
+ * @param {Object} [options.actions] what a widget may ask the lesson to do, by action name. Each is
+ *        {run: async (params, {signal}) => result, timeout: milliseconds, max: most per page view (optional)}.
+ *        The result must be a plain object. An action throws {code} (one of the response codes) to fail.
+ * @param {Object} [options.offers] what the lesson tells the widget it can do: {speak: ['A', 'B'], listen, details}
  * @param {Function} [options.onReady] called with {uiLanguage} when the widget is ready
  * @param {Function} [options.onGrade] called with {earned, possible} for each valid final score
  * @returns {Widget|null} the widget, or null if the URL is not in the widget's folder

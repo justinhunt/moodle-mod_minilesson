@@ -1,0 +1,335 @@
+{
+ "description": "Hostile input for the Smart Frame text cleaner. Read by tests/widgettext_test.php and by the JavaScript twin's test, so the two cleaners cannot drift apart. 'strict' and 'speak' are what each cleaner must return, at a maximum of 200 characters.",
+ "max": 200,
+ "strings": [
+  {
+   "name": "script tag",
+   "value": "<script>alert(1)</script>",
+   "strict": "scriptalert(1)/script",
+   "speak": "scriptalert(1)/script"
+  },
+  {
+   "name": "img onerror",
+   "value": "<img src=x onerror=alert(1)>",
+   "strict": "img src=x onerror=alert(1)",
+   "speak": "img src=x onerror=alert(1)"
+  },
+  {
+   "name": "javascript scheme",
+   "value": "javascript:alert(1)",
+   "strict": "",
+   "speak": "javascript:alert(1)"
+  },
+  {
+   "name": "javascript scheme, odd case",
+   "value": "JaVaScRiPt:alert(1)",
+   "strict": "",
+   "speak": "JaVaScRiPt:alert(1)"
+  },
+  {
+   "name": "javascript scheme split by a tab",
+   "value": "java\tscript:alert(1)",
+   "strict": "java",
+   "speak": "java script:alert(1)"
+  },
+  {
+   "name": "javascript scheme split by a zero-width space",
+   "value": "java​script:alert(1)",
+   "strict": "",
+   "speak": "javascript:alert(1)"
+  },
+  {
+   "name": "data scheme",
+   "value": "data:text/html,<b>x</b>",
+   "strict": "",
+   "speak": "data:text/html,bx/b"
+  },
+  {
+   "name": "markdown link",
+   "value": "[x](https://evil.example)",
+   "strict": "[x](",
+   "speak": "[x](https://evil.example)"
+  },
+  {
+   "name": "https link",
+   "value": "https://evil.example/a?b=c",
+   "strict": "",
+   "speak": "https://evil.example/a?b=c"
+  },
+  {
+   "name": "link inside a sentence",
+   "value": "Visit https://evil.example/login now to win",
+   "strict": "Visit now to win",
+   "speak": "Visit https://evil.example/login now to win"
+  },
+  {
+   "name": "mailto",
+   "value": "mailto:a@b.example",
+   "strict": "",
+   "speak": "mailto:a@b.example"
+  },
+  {
+   "name": "ftp",
+   "value": "ftp://files.example/x",
+   "strict": "",
+   "speak": "ftp://files.example/x"
+  },
+  {
+   "name": "bare domain with a path",
+   "value": "evil.example/login",
+   "strict": "",
+   "speak": "evil.example/login"
+  },
+  {
+   "name": "bare domain",
+   "value": "evil.com",
+   "strict": "",
+   "speak": "evil.com"
+  },
+  {
+   "name": "protocol-relative link",
+   "value": "//evil.example/x",
+   "strict": "",
+   "speak": "//evil.example/x"
+  },
+  {
+   "name": "www host",
+   "value": "www.evil.example/x",
+   "strict": "",
+   "speak": "www.evil.example/x"
+  },
+  {
+   "name": "www host, capitals",
+   "value": "WWW.EVIL.EXAMPLE/x",
+   "strict": "",
+   "speak": "WWW.EVIL.EXAMPLE/x"
+  },
+  {
+   "name": "www inside a word",
+   "value": "awww.x",
+   "strict": "a",
+   "speak": "awww.x"
+  },
+  {
+   "name": "bidi override",
+   "value": "abc‮def",
+   "strict": "abcdef",
+   "speak": "abcdef"
+  },
+  {
+   "name": "bidi isolate and embedding",
+   "value": "a⁦b⁩c‪d‬E",
+   "strict": "abcdE",
+   "speak": "abcdE"
+  },
+  {
+   "name": "zero-width characters",
+   "value": "a​b‌c‍d﻿e",
+   "strict": "abcde",
+   "speak": "abcde"
+  },
+  {
+   "name": "null byte",
+   "value": "ab\u0000cd",
+   "strict": "abcd",
+   "speak": "abcd"
+  },
+  {
+   "name": "other control characters",
+   "value": "a\u0001bcd",
+   "strict": "abcd",
+   "speak": "abcd"
+  },
+  {
+   "name": "line breaks and tabs",
+   "value": "line one\nline two\r\nline three\ttabbed",
+   "strict": "line one line two line three tabbed",
+   "speak": "line one line two line three tabbed"
+  },
+  {
+   "name": "line and paragraph separators",
+   "value": "a b c",
+   "strict": "a b c",
+   "speak": "a b c"
+  },
+  {
+   "name": "many spaces",
+   "value": "  many   spaces  here  ",
+   "strict": "many spaces here",
+   "speak": "many spaces here"
+  },
+  {
+   "name": "ssml",
+   "value": "<speak>Hi<audio src=\"https://evil.example/x.mp3\"/></speak>",
+   "strict": "speakHiaudio src=\"",
+   "speak": "speakHiaudio src=\"https://evil.example/x.mp3\"//speak"
+  },
+  {
+   "name": "math delimiters",
+   "value": "$$ \\frac{1}{2} $$",
+   "strict": "$$ \\frac{1}{2} $$",
+   "speak": "$$ \\frac{1}{2} $$"
+  },
+  {
+   "name": "multilang tag",
+   "value": "{mlang en}x{mlang}",
+   "strict": "{mlang en}x{mlang}",
+   "speak": "{mlang en}x{mlang}"
+  },
+  {
+   "name": "spreadsheet formula",
+   "value": "=HYPERLINK(\"https://evil.example\",\"click\")",
+   "strict": "=HYPERLINK(\"",
+   "speak": "=HYPERLINK(\"https://evil.example\",\"click\")"
+  },
+  {
+   "name": "html entities stay literal",
+   "value": "&lt;script&gt;alert(1)&lt;/script&gt;",
+   "strict": "&lt;script&gt;alert(1)&lt;/script&gt;",
+   "speak": "&lt;script&gt;alert(1)&lt;/script&gt;"
+  },
+  {
+   "name": "fullwidth angle brackets are not markup",
+   "value": "＜b＞",
+   "strict": "＜b＞",
+   "speak": "＜b＞"
+  },
+  {
+   "name": "ordinary sentence",
+   "value": "Which word means 'happy'? Choose one, then press Check.",
+   "strict": "Which word means 'happy'? Choose one, then press Check.",
+   "speak": "Which word means 'happy'? Choose one, then press Check."
+  },
+  {
+   "name": "sentence with a decimal and a time",
+   "value": "It costs 3.50 at 10:30, ok.",
+   "strict": "It costs 3.50 at 10:30, ok.",
+   "speak": "It costs 3.50 at 10:30, ok."
+  },
+  {
+   "name": "japanese",
+   "value": "日本語のテキスト、こんにちは。",
+   "strict": "日本語のテキスト、こんにちは。",
+   "speak": "日本語のテキスト、こんにちは。"
+  },
+  {
+   "name": "arabic",
+   "value": "مرحبا بالعالم",
+   "strict": "مرحبا بالعالم",
+   "speak": "مرحبا بالعالم"
+  },
+  {
+   "name": "emoji",
+   "value": "Great job 😀🎉",
+   "strict": "Great job 😀🎉",
+   "speak": "Great job 😀🎉"
+  },
+  {
+   "name": "a typo with no space after a dot",
+   "value": "Hello.world",
+   "strict": "",
+   "speak": "Hello.world"
+  },
+  {
+   "name": "empty string",
+   "value": "",
+   "strict": "",
+   "speak": ""
+  },
+  {
+   "name": "only spaces",
+   "value": "   \n\t  ",
+   "strict": "",
+   "speak": ""
+  }
+ ],
+ "notstrings": [
+  {
+   "name": "null",
+   "value": null
+  },
+  {
+   "name": "number",
+   "value": 5
+  },
+  {
+   "name": "true",
+   "value": true
+  },
+  {
+   "name": "empty array",
+   "value": []
+  },
+  {
+   "name": "array of text",
+   "value": [
+    "a"
+   ]
+  },
+  {
+   "name": "empty object",
+   "value": {}
+  },
+  {
+   "name": "object",
+   "value": {
+    "a": "b"
+   }
+  },
+  {
+   "name": "proto key",
+   "value": {
+    "__proto__": {
+     "x": 1
+    }
+   }
+  },
+  {
+   "name": "constructor key",
+   "value": {
+    "constructor": "x",
+    "toString": "y"
+   }
+  },
+  {
+   "name": "nested",
+   "value": {
+    "a": {
+     "b": [
+      "c"
+     ]
+    }
+   }
+  }
+ ],
+ "cuts": [
+  {
+   "name": "cut on a character, not a byte",
+   "value": "日本語のテキスト",
+   "max": 5,
+   "strict": "日本語のテ",
+   "speak": "日本語のテ"
+  },
+  {
+   "name": "an emoji is kept whole",
+   "value": "ab😀cd",
+   "max": 3,
+   "strict": "ab😀",
+   "speak": "ab😀"
+  },
+  {
+   "name": "a cut that ends on a space is trimmed",
+   "value": "hello world",
+   "max": 6,
+   "strict": "hello",
+   "speak": "hello"
+  },
+  {
+   "name": "cut after cleaning, not before",
+   "value": "<<<<<<<<<<abc",
+   "max": 3,
+   "strict": "abc",
+   "speak": "abc"
+  }
+ ]
+}

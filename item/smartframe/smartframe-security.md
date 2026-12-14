@@ -11,8 +11,8 @@ what stops that JavaScript from acting as the person who is viewing it, and what
 - It cannot read Moodle's cookies, storage or pages, or the lesson page around it.
 - It can only load files from its own folder. It cannot send requests to Moodle or to any other
   site, submit forms, open windows, or move the main page to another address.
-- It can talk to the lesson only through a small set of messages: its height, and an optional
-  score.
+- It can talk to the lesson only through a small set of messages: its height, an optional
+  score, and requests for things the lesson chooses to offer (none yet).
 
 ## Where the files are served from
 
@@ -136,15 +136,45 @@ The lesson treats every message as untrusted:
 
 - It only accepts messages from its own frame's window, with the anonymous origin `null`, and,
   after the first message, carrying a random instance id that the lesson gave the page.
-- It accepts four message types: `hello`, `ready`, `resize` and `grade`. Anything else is ignored.
+- It accepts six message types: `hello`, `ready`, `resize`, `grade`, `request` and `cancel`.
+  Anything else is ignored.
 - Nothing in a message is ever run, or added to the lesson page as HTML.
 - `resize` sets the frame's height, kept between 120 and 5000 pixels.
 - `grade` is only used when the item's grade setting allows it. It must be a final score, with
   whole numbers for points earned and points possible (possible between 1 and 100000, earned
   between 0 and possible). Otherwise it is ignored.
 
-The lesson sends the page its interface language and whether scores are reported. It sends no
-user details, and no Moodle data.
+The lesson sends the page its interface language, whether scores are reported and which of the
+things in "Requests from the page" it offers. It sends no user details, and no Moodle data.
+
+## Requests from the page
+
+A page can ask the lesson to do something it cannot do itself, such as playing speech. The lesson
+only does what the item offers, and this version of the lesson offers nothing yet, so every
+request is answered "unsupported". The checks below are in place for the actions that come later.
+They apply to everything a page sends, because the page is code nobody on the site has read.
+
+- **Fixed shapes.** A request names an action and holds some parameters. The request id and the
+  action name must match fixed patterns (letters and digits, and a short length). The action must
+  be one of the lesson's own list: names such as `constructor` are not actions. A request that is
+  not well formed is refused, and is not repaired.
+- **Parameters are copied.** They are copied value by value into new plain objects, so nothing the
+  page built (a getter, a prototype) comes along. Only objects, lists, text, finite numbers,
+  `true`, `false` and `null` are allowed, at most four levels deep, with at most 500 values and
+  4096 characters of JSON. Keys named `__proto__`, `constructor` or `prototype` are refused.
+- **Limits.** A page can have one request open per action and four in all, an action can limit how
+  many a page view may make, and every action has a time limit. A page can cancel a request. When
+  a page reloads or is removed, what it had open is stopped and no answer is sent.
+- **Answers are fixed text.** An answer is a result, or an error code from a short list with a
+  fixed message. Text from a server, a speech service or an error is never passed back to the page.
+  A result is a small plain object.
+- **Text from the page is cleaned.** Any text that a page sends and the lesson uses (text to
+  be spoken, a prompt, details for a review page) is cleaned before it is used: only plain text is
+  kept. Control and invisible characters (including text direction overrides) are removed, as are
+  `<` and `>`. Text that will be shown also loses links (`javascript:`, `data:`, `mailto:`,
+  `https://` and the like), `www.` addresses and bare domain names, and is cut to a length limit.
+  Text is only ever shown as text, never as HTML. The server cleans again with the same rules
+  whatever it reads back from storage, because a stored value is whatever a browser sent.
 
 ## What the sandbox does not prevent
 

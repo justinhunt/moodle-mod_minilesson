@@ -45,6 +45,14 @@ class package {
     const SCHEMA_VERSION = 1;
     /** @var int The host message protocol version this host speaks. */
     const HOST_PROTOCOL = 1;
+    /**
+     * @var int The first protocol version with host actions (such as speaking) and result details. A widget that
+     * declares one of those capabilities must ask for at least this version, so a host that is older refuses it
+     * with a clear reason instead of accepting a widget that then cannot work.
+     */
+    const ACTIONS_PROTOCOL = 2;
+    /** @var string[] The voices a widget may ask the host to speak with. */
+    const VOICES = ['A', 'B'];
     /** @var string The id of the script element holding a single HTML file's manifest. */
     const MANIFEST_ELEMENT = 'poodll-widget-manifest';
     /** @var string The name a single HTML file is published under. */
@@ -431,7 +439,39 @@ class package {
             }
             $caps->{$cap} = !empty($caps->{$cap});
         }
-        $manifest->capabilities = (object) ['resize' => $caps->resize, 'grade' => $caps->grade];
+
+        // What a widget may ask the host to do for it. "speak" lists the voices it uses.
+        $speak = $caps->speak ?? [];
+        if ($speak === false) {
+            $speak = [];
+        }
+        if (!is_array($speak) || array_filter($speak, fn($voice) => !in_array($voice, self::VOICES, true))) {
+            $fail('capabilities.speak');
+        }
+        $speak = array_values(array_intersect(self::VOICES, $speak));
+        $uses = $speak ? ['speak'] : [];
+        foreach (['listen', 'details'] as $cap) {
+            if (isset($caps->{$cap}) && !is_bool($caps->{$cap})) {
+                $fail('capabilities.' . $cap);
+            }
+            $caps->{$cap} = !empty($caps->{$cap});
+            if ($caps->{$cap}) {
+                $uses[] = $cap;
+            }
+        }
+        if ($uses && ($manifest->minimumHostProtocol ?? 0) < self::ACTIONS_PROTOCOL) {
+            throw new package_exception('error:manifestneedsprotocol', (object) [
+                'capabilities' => implode(', ', $uses),
+                'protocol' => self::ACTIONS_PROTOCOL,
+            ]);
+        }
+        $manifest->capabilities = (object) [
+            'resize' => $caps->resize,
+            'grade' => $caps->grade,
+            'speak' => $speak,
+            'listen' => $caps->listen,
+            'details' => $caps->details,
+        ];
         $manifest->title = \core_text::substr(trim($manifest->title), 0, 255);
 
         // Keep only the fields this host knows, so the stored copy is small and predictable.

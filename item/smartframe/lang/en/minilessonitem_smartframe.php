@@ -46,6 +46,7 @@ $string['error:importonefile'] = 'The item has more than one file in its customf
 $string['error:manifestentry'] = 'The manifest\'s "entry" ({$a}) must name an HTML file in the ZIP.';
 $string['error:manifestfield'] = 'The manifest\'s "{$a}" is missing or not valid.';
 $string['error:manifestjson'] = 'The widget\'s manifest is not valid JSON.';
+$string['error:manifestneedsprotocol'] = 'A widget that uses {$a->capabilities} must declare "minimumHostProtocol": {$a->protocol} in its manifest.';
 $string['error:manifestprotocol'] = 'This widget needs a newer lesson host. This host speaks protocol version {$a}.';
 $string['error:manifestschema'] = 'The manifest\'s "schemaVersion" must be {$a}.';
 $string['error:nomanifest'] = 'The ZIP has no manifest.json at its top level.';
