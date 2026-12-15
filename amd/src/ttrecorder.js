@@ -119,6 +119,13 @@ define(
 
                 // Callback: Recorder device errors.
                 var on_error = function (error) {
+                    // Tell the item as well, for one that is waiting on the microphone (a Smart Frame widget that asked
+                    // to listen). The browser's own recognition reports its error one level down, as {error: {name}}.
+                    // Items that do not know this message type ignore it.
+                    var errorname = error ? (error.name || (error.error && error.error.name) || '') : '';
+                    if (that.callback) {
+                        that.callback({type: 'micerror', name: errorname});
+                    }
                     switch (error.name) {
                         case 'PermissionDeniedError':
                         case 'NotAllowedError':
@@ -525,6 +532,9 @@ define(
             gotRecognition: function (transcript) {
                 log.debug('transcript:' + transcript);
                 if (transcript.trim() == '') {
+                    // Nothing was recognised. Tell an item that is waiting for the result (a Smart Frame widget that
+                    // asked to listen); items that do not know this message type ignore it.
+                    this.callback({type: 'nospeech'});
                     return; }
                 var message = {};
                 message.type = 'speech';

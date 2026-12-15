@@ -30,8 +30,15 @@
     {
         "uniqueid": "item1",
         "widgeturl": "https://school.example.org/mod/minilesson/item/smartframe/widget.php/12/0123/index.html?lang=en&parentOrigin=https%3A%2F%2Fschool.example.org",
-        "widgettitle": "Greetings"
+        "widgettitle": "Greetings",
+        "listenavailable": false
     }
+
+    The listen panel is only there for a widget that asks the lesson to listen to the learner, and is hidden until it
+    does. It is part of the lesson page, outside the sandbox, so the prompt in it comes from the widget and is set as
+    text by the item's JS (never as HTML) in a box headed "From the activity". The recorder is the lesson's own (the
+    same partial free speaking uses), and the learner presses its button, so the microphone permission and the click
+    are the learner's.
 }}
 {{> mod_minilesson/questionheader}}
 <div class="minilessonitem_smartframe_widget">
@@ -46,5 +53,21 @@
     {{^widgeturl}}
         <div class="alert alert-info">{{#str}}widgetnotavailable, minilessonitem_smartframe{{/str}}</div>
     {{/widgeturl}}
+    {{#listenavailable}}
+        <div class="minilessonitem_smartframe_listenpanel card mt-3 d-none" tabindex="-1" role="region"
+             aria-label="{{#str}}listenpanel, minilessonitem_smartframe{{/str}}">
+            <div class="card-header small text-uppercase font-weight-bold">{{#str}}fromactivity, minilessonitem_smartframe{{/str}}</div>
+            <div class="card-body">
+                <p class="minilessonitem_smartframe_listenprompt mb-3 d-none" dir="auto"></p>
+                {{> mod_minilesson/ttrecorder}}
+                <div class="timerstatus_{{uniqueid}} text-center small"></div>
+                <p class="minilessonitem_smartframe_listenstatus text-center text-muted mb-2" dir="auto" aria-live="polite"></p>
+                <p class="small text-muted text-center mb-2">{{#str}}listenhelp, minilessonitem_smartframe{{/str}}</p>
+                <div class="text-center">
+                    <button type="button" class="btn btn-secondary btn-sm minilessonitem_smartframe_listencancel">{{#str}}cancel, core{{/str}}</button>
+                </div>
+            </div>
+        </div>
+    {{/listenavailable}}
 </div>
 {{> mod_minilesson/questionfooter}}

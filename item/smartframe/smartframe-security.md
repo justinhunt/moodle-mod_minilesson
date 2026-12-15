@@ -12,7 +12,8 @@ what stops that JavaScript from acting as the person who is viewing it, and what
 - It can only load files from its own folder. It cannot send requests to Moodle or to any other
   site, submit forms, open windows, or move the main page to another address.
 - It can talk to the lesson only through a small set of messages: its height, an optional
-  score, and requests for things the lesson chooses to offer (speaking a text aloud).
+  score, and requests for things the lesson chooses to offer (speaking a text aloud, and listening
+  to the learner, who presses the lesson's own record button).
 
 ## Where the files are served from
 
@@ -150,8 +151,8 @@ things in "Requests from the page" it offers. It sends no user details, and no M
 ## Requests from the page
 
 A page can ask the lesson to do something it cannot do itself, such as playing speech. The lesson
-only does what the item offers. At present that is one action, `speak` (see below); a request for
-anything else is answered "unsupported". The checks here apply to everything a page sends, because
+only does what the item offers. At present that is two actions, `speak` and `listen` (see below); a
+request for anything else is answered "unsupported". The checks here apply to everything a page sends, because
 the page is code nobody on the site has read.
 
 - **Fixed shapes.** A request names an action and holds some parameters. The request id and the
@@ -203,6 +204,41 @@ say a text in one of the item's two voices. What is and is not trusted:
 - **What the page learns.** Only that the text was played, or one of a short list of error codes with fixed
   wording. It is never told what the speech service or the server said.
 
+### Listening to the learner
+
+A page that declares it listens (`"listen": true` in its manifest, with `minimumHostProtocol` 2) can ask
+the lesson to listen to the learner and give back what was said. The page never gets the microphone: the
+sandbox has no access to it. What is and is not trusted:
+
+- **The learner does it, in the lesson's own controls.** The lesson shows its own speech recorder in a
+  panel under the frame, in the lesson page, outside the sandbox. The browser's microphone permission
+  and the click that starts and stops the recording are the learner's, as in the free speaking item.
+  A page cannot start a recording by itself: it can only open the panel and wait.
+- **The prompt is the page's text, shown outside the sandbox.** The page can send a prompt of up to 150
+  characters, to say what to speak. It is cleaned with the strict rules above (no links, no `<` `>`, no
+  invisible or direction characters), set as text only, and shown in a box headed "From the activity",
+  so it cannot pass for a Moodle message or carry a link. It is cleaned by the lesson page; it is never
+  sent to a server.
+- **The page gets text, not audio.** What comes back is `{transcript}`: the words that were recognised, as
+  plain text, cut to 2000 characters. The recording is not saved (the recorder is not told to save or
+  convert it) and the page does not get it. The transcript is what the learner said, so a page should
+  not ask for private information.
+- **What is sent out.** The audio goes to the speech recognition service that the plugin's other speech
+  items use, in the same way as in the free speaking item. Nothing is stored in Moodle for it (the item
+  is still a `null_provider`), and the page's prompt is not sent anywhere.
+- **Limits.** One request at a time. The lesson page allows 100 in one page view, and every recording
+  is limited to the item's time limit (30 seconds if there is none, 60 at most), because each one costs
+  speech recognition. A request that is not answered ends after two minutes. No recording happens
+  unless the learner presses the recorder's button.
+- **Leaving.** Cancel, the page cancelling, the page reloading, the learner leaving the item and the time
+  limit all stop the recording and release the microphone. Words that arrive late from a recording that was
+  cancelled are thrown away, and are never given to a later request.
+- **When it is not offered.** The page is told it cannot listen (and a request is "unsupported") when its
+  manifest does not declare `listen`, or the site has no speech service set up. A learner who refuses the
+  microphone gives the page `denied`. The page must work without it, with a typed answer.
+- **What the page learns.** The words, or one of a short list of error codes with fixed wording. It is
+  never told what the speech service or the browser said.
+
 ## What the sandbox does not prevent
 
 - **Misleading content.** The page decides what it shows. It could show a fake login box or other
@@ -237,3 +273,5 @@ types page in site administration.
 - `classes/local/package.php`: checks uploaded packages.
 - `templates/smartframe.mustache`: the sandboxed iframe.
 - `amd/src/widgethost.js`: the lesson's side of the message protocol.
+- `amd/src/listenpanel.js`: the panel and recorder used when a page asks to listen.
+- `classes/external/speak.php`: the web service behind `speak`.

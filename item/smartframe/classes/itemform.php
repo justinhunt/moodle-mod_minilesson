@@ -94,6 +94,10 @@ class itemform extends baseform {
             [],
             true
         );
+
+        // The longest recording, if the widget asks the lesson to listen. Removed again like the voices.
+        $this->add_timelimit(constants::TIMELIMIT, get_string('listentimelimit', self::COMPONENT));
+        $mform->addHelpButton(constants::TIMELIMIT, 'listentimelimit', self::COMPONENT);
     }
 
     /**
@@ -142,11 +146,15 @@ class itemform extends baseform {
             return;
         }
 
-        // A widget that does not speak has no use for voices. A new item has no widget yet, so keeps them.
+        // A widget that does not speak has no use for voices, and one that does not listen none for a recording limit.
+        // A new item has no widget yet, so keeps them all.
         if (empty($manifest->capabilities->speak)) {
             foreach ([itemtype::VOICEA, itemtype::VOICEB, constants::POLLYOPTION] as $name) {
                 $mform->removeElement($name);
             }
+        }
+        if (empty($manifest->capabilities->listen)) {
+            $mform->removeElement(constants::TIMELIMIT);
         }
 
         $select = $mform->getElement(itemtype::UILANGUAGE);

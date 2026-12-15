@@ -21,6 +21,7 @@ use minilessonitem_smartframe\local\package_exception;
 use minilessonitem_smartframe\local\widgetstore;
 use mod_minilesson\local\itemtype\item;
 use mod_minilesson\constants;
+use mod_minilesson\utils;
 
 /**
  * A widget item: an uploaded Poodll Widget Package (one HTML file, or a ZIP of HTML, CSS, JS and media) that
@@ -51,6 +52,13 @@ class itemtype extends item {
     public const VOICEA = constants::POLLYVOICE;
     /** @var string Column holding the voice for voice B. Empty means the same voice as A. */
     public const VOICEB = 'customtext3';
+    /** @var int The longest recording, in seconds, for a widget that listens, when the item sets no time limit. */
+    public const LISTEN_DEFAULT_SECONDS = 30;
+    /**
+     * @var int The longest recording a time limit can allow, in seconds. A request to listen ends after two minutes
+     * (the host's longest wait), so a longer recording could not be finished. The free speaking item is for long answers.
+     */
+    public const LISTEN_MAX_SECONDS = 60;
 
     /** @var int Ignore the widget's score. */
     public const GRADE_IGNORE = 0;
@@ -117,6 +125,55 @@ class itemtype extends item {
         }
         $option = (int) ($this->itemrecord->{constants::POLLYOPTION} ?? constants::TTS_NORMAL);
         return in_array($option, [constants::TTS_SLOW, constants::TTS_VERYSLOW], true) ? $option : constants::TTS_NORMAL;
+    }
+
+    /**
+     * Whether the widget declares that it asks the lesson to listen to the learner.
+     *
+     * @return bool
+     */
+    public function widget_listens(): bool {
+        $manifest = $this->get_manifest();
+        return !empty($manifest->capabilities->listen);
+    }
+
+    /**
+     * The longest a learner may record for a widget that listens, in seconds. The item's time limit, or a short
+     * default when it has none, never more than LISTEN_MAX_SECONDS: each recording costs speech recognition.
+     *
+     * @return int
+     */
+    public function get_listen_maxtime(): int {
+        $seconds = (int) ($this->itemrecord->{constants::TIMELIMIT} ?? 0);
+        return $seconds > 0 ? min($seconds, self::LISTEN_MAX_SECONDS) : self::LISTEN_DEFAULT_SECONDS;
+    }
+
+    /**
+     * Give the item what the lesson's speech recorder needs, if the widget listens and there is a speech service to
+     * listen with. It is set up as in the free speaking item, except that nothing is saved: the audio goes to speech
+     * recognition and the widget gets the words, not the recording.
+     *
+     * @param \stdClass $testitem the item data, changed in place
+     */
+    protected function set_listen_details(\stdClass $testitem): void {
+        $testitem->listenavailable = false;
+        if (!$this->widget_listens()) {
+            return;
+        }
+        $tokenobject = utils::fetch_streaming_token($this->moduleinstance->region);
+        if (!$tokenobject && empty($this->token)) {
+            // No speech service to recognise with, so there is no point in offering to listen.
+            return;
+        }
+        $this->set_cloudpoodll_details($testitem, $this->get_listen_maxtime());
+        $testitem->speechtoken = $tokenobject ? $tokenobject->token : false;
+        $testitem->speechtokenregion = $tokenobject ? $tokenobject->region : '';
+        $testitem->speechtokenvalidseconds = $tokenobject ? $tokenobject->validseconds : 0;
+        $testitem->speechtokentype = $tokenobject ? $tokenobject->tokentype : '';
+        if (get_config(constants::M_COMPONENT, 'alternatestreaming')) {
+            $testitem->forcestreaming = true;
+        }
+        $testitem->listenavailable = true;
     }
 
     /**
@@ -201,6 +258,7 @@ class itemtype extends item {
 
         // What the widget may ask the lesson to do. The item's JS offers only these.
         $testitem->speakvoices = $this->get_speak_voices();
+        $this->set_listen_details($testitem);
 
         $testitem->gradepolicy = $this->grade_policy();
         $testitem->totalmarks = max(1, (int) ($itemrecord->{constants::TOTALMARKS} ?? 1));
@@ -535,8 +593,11 @@ MD;
      * @return array the import spec (usage, fields, fileareas, example)
      */
     public static function aigen_fetch_import_spec() {
-        $fields = static::aigen_common_import_field_specs(['type', 'name', 'visible', 'instructions']);
+        $fields = static::aigen_common_import_field_specs(['type', 'name', 'visible', 'instructions', 'timelimit']);
         $fields['type']['example'] = 'smartframe';
+        $fields['timelimit']['description'] = 'The longest recording a learner can make, in seconds, for a widget whose '
+            . 'manifest declares capabilities.listen. 0 (the default) means ' . self::LISTEN_DEFAULT_SECONDS
+            . ' seconds. The most allowed is ' . self::LISTEN_MAX_SECONDS . '. Not used by a widget that does not listen.';
 
         $ownfields = [
             'gradepolicy' => [

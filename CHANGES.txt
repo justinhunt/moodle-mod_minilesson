@@ -1,4 +1,8 @@
-Version 1.1.66 (Build 2026121403)
+Version 1.1.66 (Build 2026121404)
+- Smart Frame: a widget can now ask the lesson to listen to the learner. The learner presses the lesson's own microphone
+  button, and the widget gets back the words that were recognised. The recording is not saved, and the widget does not
+  get it. You can set the longest recording on the item (up to 60 seconds, 30 if you set nothing). This works for widgets
+  made to use it, on sites that have speech recognition set up.
 - Smart Frame: a widget can now ask the lesson to speak a piece of text aloud, in one of two computer voices. You choose
   the two voices (and the speed) on the item. This works for widgets made to use it. Learners can use it up to 300 times
   an hour for each item. The text is cleaned before it is spoken.

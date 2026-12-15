@@ -63,7 +63,7 @@ Put this in the `<head>`, filled in for the activity:
 
 - It must be valid JSON (double quotes, no comments, no trailing commas). Keep the `id` attribute exactly
   `poodll-widget-manifest` and the `type` `application/json`.
-- `schemaVersion`: always `1`. `minimumHostProtocol`: `1`, or `2` if the widget speaks (see section 6b).
+- `schemaVersion`: always `1`. `minimumHostProtocol`: `1`, or `2` if the widget speaks or listens (sections 6b and 6c).
 - `title`: required; the teacher sees it, and it names the frame for screen readers.
 - `id`: a short descriptive name.
 - `uiLanguages`: the **interface** languages the widget really has strings for, as BCP 47 tags (`en`, `ja`,
@@ -73,6 +73,8 @@ Put this in the `<head>`, filled in for the activity:
   reports a score; `false` for an activity with no score.
 - `capabilities.speak`: only if the widget asks the lesson to speak (section 6b): the voices it uses, `["A"]` or
   `["A", "B"]`, together with `"minimumHostProtocol": 2`. Leave it out otherwise.
+- `capabilities.listen`: `true` only if the widget asks the lesson to listen to the learner (section 6c), together
+  with `"minimumHostProtocol": 2`. Leave it out otherwise.
 - Use only these fields.
 
 ## 4. The browser sandbox: what a widget can and can not do
@@ -89,8 +91,8 @@ Write it for that from the start:
   not work. Show messages in the page.
 - **Forms:** handle them in JavaScript and call `event.preventDefault()`; a form can not be sent anywhere.
 - **No workers, camera, microphone, downloads, full screen or external links.** Do not use the browser's own
-  speech synthesis or recognition. To make the lesson speak, ask it to (section 6b), and the widget must still
-  work when nothing is spoken.
+  speech synthesis or recognition. To make the lesson speak, ask it to (section 6b); to listen to the learner,
+  ask it to (section 6c). The widget must still work when nothing is spoken or heard.
 - Audio and video in the file (or the ZIP) work. Start playback from a click or tap.
 - The widget must work on its own too: in your preview and opened directly in a browser.
 
@@ -345,6 +347,74 @@ async function say(text, voice, slow) {
 Use `say()` from a click handler, e.g. a "Listen" button: `button.addEventListener('click', () => say(sentence, 'A'));`.
 Disable or hide the button when `speakVoices` is empty and the sound is not needed.
 
+## 6c. Listening: ask the lesson to listen to the learner (optional)
+
+A widget can ask the lesson to listen to the learner and give back what was said, as text. The widget can not
+use the microphone itself, so the lesson shows its own speech recorder under the widget, the learner presses the
+recorder's button and speaks, and the widget gets the words that were recognised. Use it where speaking is the
+point: say the word for a picture, answer a question aloud, read a sentence. Do not use it for decoration.
+
+- In the manifest: `"capabilities": {"listen": true}` and `"minimumHostProtocol": 2`.
+- `init` says whether this lesson can listen: `payload.capabilities.listen` is `true` or `false`. It is `false`
+  if the lesson has no speech recognition. Check it before you ask.
+- `request('listen', {prompt})`: `prompt` is optional plain text of at most 150 characters. The lesson shows it
+  to the learner in a box under the widget, headed "From the activity", so use it for what to say ("Say the
+  word for this picture"). It is not HTML, and links and web addresses are taken out of it. The promise
+  resolves `{transcript}`: the words that were recognised, as plain text. It rejects with `{code}`:
+  `unsupported` (not here, or the widget is not in a lesson), `invalid` (the prompt is not text), `busy` (one
+  request at a time), `limit` (at most 100 in one page view), `cancelled` (the learner pressed Cancel, the widget
+  cancelled, or the learner left the item), `denied` (the learner or the browser refused the microphone), or
+  `failed` (no microphone, no connection, or no answer within two minutes).
+- The learner presses the recorder's button to start, and again to stop. The teacher sets the longest recording
+  on the item (30 seconds if they set nothing, at most 60). If the learner says nothing, the lesson says so and
+  the request keeps waiting, so they can try again. The recording is not saved, and the widget does not get it:
+  only the text.
+- **Recognition is not perfect.** Compare what you get leniently: ignore case, punctuation and accents, accept a
+  near match, and let the learner try again. Never score a learner down for one misheard word without giving
+  them another go.
+- **The widget must work without the microphone.** Give a typed answer as well (a text box with a Check button),
+  show it at once when `listen` is `false`, and also after `denied`, `failed` or `unsupported`. Never block the
+  activity waiting for speech. In your preview there is no lesson, so `request` rejects with `unsupported`:
+  that is expected.
+
+It uses the same `request()` function and response listener as section 6b. If the widget does not speak, add
+that code (everything in the 6b block except `say()` and `speakVoices`), and add this to it:
+
+```js
+// In the existing listener, in the init branch, after gradeReportingEnabled is set:
+//     canListen = !!(payload.capabilities && payload.capabilities.listen === true);
+//     rejectPending();
+
+let canListen = false;
+
+// Ask the lesson to listen. Never rejects: resolves {transcript} (text, may be empty) or {code} (why not).
+async function hear(prompt) {
+    if (!canListen) {
+        return {code: 'unsupported'};
+    }
+    try {
+        const result = await request('listen', prompt ? {prompt: String(prompt)} : {});
+        return {transcript: typeof result.transcript === 'string' ? result.transcript : ''};
+    } catch (error) {
+        return {code: (error && error.code) || 'failed'};
+    }
+}
+```
+
+Use it from a click handler, with the typed answer as the way out:
+
+```js
+micButton.hidden = !canListen;              // after init
+micButton.addEventListener('click', async () => {
+    const heard = await hear('Say: ' + target);
+    if (typeof heard.transcript === 'string') {
+        checkAnswer(heard.transcript);          // your own lenient check
+    } else if (heard.code !== 'cancelled') {
+        showTypedAnswer();                      // denied, failed, unsupported: type instead
+    }
+});
+```
+
 ## 7. Scores
 
 - Only for activities with a score (`capabilities.grade: true`), and only when `init` said
@@ -383,6 +453,9 @@ Check before you hand over the file, and fix anything that fails:
 - [ ] If the widget speaks: `capabilities.speak` lists exactly the voices used, `minimumHostProtocol` is `2`,
       the text spoken is plain text in the language being taught of at most 300 characters, the sound starts from
       a click or tap, and the widget works when `say()` returns `false`.
+- [ ] If the widget listens: `capabilities.listen` is `true`, `minimumHostProtocol` is `2`, the prompt is plain
+      text of at most 150 characters, the answer is checked leniently, a typed answer is always there too, and
+      the widget works when `hear()` gives a `code`.
 
 ## 10. When a ZIP is needed
 

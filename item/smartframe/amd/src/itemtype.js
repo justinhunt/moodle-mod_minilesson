@@ -21,7 +21,8 @@
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost'], function($, log, Ajax, widgethost) {
+define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost', 'minilessonitem_smartframe/listenpanel'],
+    function($, log, Ajax, widgethost, listenpanel) {
     "use strict";
 
     // These match itemtype::GRADE_* in PHP.
@@ -36,6 +37,11 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
     var SPEAK_TIMEOUT_MS = 120000;
     // The answers the server gives that the widget is told about as they are. Everything else is "failed".
     var SPEAK_STATUS_CODES = {limit: 'limit', invalid: 'invalid'};
+
+    // Listening. A learner can start at most this many recordings for the widget in one page view. A request ends after
+    // the longest wait the host allows, which is why a recording is never longer than a minute (itemtype::LISTEN_MAX_SECONDS).
+    var MAX_LISTEN_REQUESTS = 100;
+    var LISTEN_TIMEOUT_MS = 120000;
 
     return {
 
@@ -73,6 +79,19 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
                 };
             }
 
+            // And listen, if the widget uses it and the lesson has a way to recognise speech.
+            self.listener = null;
+            if (itemdata.listenavailable) {
+                self.listener = listenpanel.create($container, itemdata);
+                actions.listen = {
+                    timeout: LISTEN_TIMEOUT_MS,
+                    max: MAX_LISTEN_REQUESTS,
+                    run: function(params, context) {
+                        return self.listener.listen(params, context.signal);
+                    },
+                };
+            }
+
             var iframe = $container.find("iframe.minilessonitem_smartframe_frame")[0];
             if (iframe && itemdata.widgeturl) {
                 self.widget = widgethost.mount(iframe, {
@@ -82,7 +101,7 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
                     uiLanguage: itemdata.uilanguage,
                     gradeReporting: itemdata.gradepolicy === GRADE_RECORD || itemdata.gradepolicy === GRADE_USE,
                     resizes: itemdata.widgetresizes,
-                    offers: {speak: self.voices},
+                    offers: {speak: self.voices, listen: !!self.listener},
                     actions: actions,
                     onGrade: function(score) {
                         log.debug('Widget score ' + score.earned + '/' + score.possible);
@@ -190,10 +209,13 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
             if (score && self.itemdata.gradepolicy !== 0) {
                 stepdata.widgetscore = {earned: score.earned, possible: score.possible};
             }
-            // Stop the widget's speech and forget it before the lesson moves on.
+            // Stop the widget's speech and forget it before the lesson moves on. A recording in progress is stopped.
             if (self.widget) {
                 self.widget.destroy();
                 self.widget = null;
+            }
+            if (self.listener) {
+                self.listener.destroy();
             }
             self.quizhelper.do_next(stepdata);
         }
