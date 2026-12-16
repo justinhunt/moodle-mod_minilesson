@@ -56,6 +56,7 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
             self.itemdata = itemdata;
             self.quizhelper = quizhelper;
             self.score = null;
+            self.details = null;
             self.widget = null;
 
             var $container = $("#" + itemdata.uniqueid + "_container");
@@ -101,11 +102,15 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
                     uiLanguage: itemdata.uilanguage,
                     gradeReporting: itemdata.gradepolicy === GRADE_RECORD || itemdata.gradepolicy === GRADE_USE,
                     resizes: itemdata.widgetresizes,
-                    offers: {speak: self.voices, listen: !!self.listener},
+                    offers: {speak: self.voices, listen: !!self.listener, details: !!itemdata.detailsavailable},
                     actions: actions,
                     onGrade: function(score) {
                         log.debug('Widget score ' + score.earned + '/' + score.possible);
                         self.score = score;
+                    },
+                    // The host has already cleaned these. The latest message wins, and an empty one clears them.
+                    onDetails: function(details) {
+                        self.details = details.summary !== '' || details.rows.length ? details : null;
                     },
                 });
             }
@@ -208,6 +213,10 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
             }
             if (score && self.itemdata.gradepolicy !== 0) {
                 stepdata.widgetscore = {earned: score.earned, possible: score.possible};
+            }
+            // The details of the result, if the lesson takes them. The server cleans them again when they are posted.
+            if (self.details && self.itemdata.detailsavailable) {
+                stepdata.widgetdetails = self.details;
             }
             // Stop the widget's speech and forget it before the lesson moves on. A recording in progress is stopped.
             if (self.widget) {

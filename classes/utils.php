@@ -286,6 +286,20 @@ class utils {
         return [$result, $message, $returndata];
     }
 
+    /**
+     * Let the type of item a step belongs to clean it (see item::clean_posted_step()).
+     *
+     * @param \stdClass $stepdata the posted step
+     * @param array $items the lesson's item records, in order. A step's index is its item's place in this list.
+     * @return \stdClass the step to store
+     */
+    public static function clean_step_for_item(\stdClass $stepdata, array $items): \stdClass {
+        $index = $stepdata->index ?? null;
+        $itemrecord = is_int($index) ? (array_values($items)[$index] ?? null) : null;
+        $itemtypeclass = $itemrecord ? static::fetch_itemtype_classname($itemrecord->type) : null;
+        return $itemtypeclass ? $itemtypeclass::clean_posted_step($stepdata) : $stepdata;
+    }
+
     public static function update_step_grade($cmid, $stepdata) {
 
         global $CFG, $USER, $DB;
@@ -317,11 +331,15 @@ class utils {
         if (!is_array($sessiondata->steps)) {
             $sessiondata->steps = self::remake_steps_as_array($sessiondata->steps);
         }
+        $comptest = new comprehensiontest($cm);
+
+        // The item type cleans what its own browser code posted, if it needs to, before it is stored.
+        $stepdata = self::clean_step_for_item($stepdata, $comptest->fetch_items());
+
         // add our latest step to session
         $sessiondata->steps[$stepdata->index] = $stepdata;
 
         // grade quiz results
-        $comptest = new comprehensiontest($cm);
         $totalitems = $comptest->fetch_item_count();
 
         // raise step submitted event

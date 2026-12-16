@@ -19,6 +19,7 @@ namespace minilessonitem_smartframe;
 use minilessonitem_smartframe\local\package;
 use minilessonitem_smartframe\local\package_exception;
 use minilessonitem_smartframe\local\widgetstore;
+use minilessonitem_smartframe\local\widgettext;
 use mod_minilesson\local\itemtype\item;
 use mod_minilesson\constants;
 use mod_minilesson\utils;
@@ -135,6 +136,16 @@ class itemtype extends item {
     public function widget_listens(): bool {
         $manifest = $this->get_manifest();
         return !empty($manifest->capabilities->listen);
+    }
+
+    /**
+     * Whether the widget declares that it sends details of its result, for the review of the attempt.
+     *
+     * @return bool
+     */
+    public function widget_sends_details(): bool {
+        $manifest = $this->get_manifest();
+        return !empty($manifest->capabilities->details);
     }
 
     /**
@@ -259,6 +270,10 @@ class itemtype extends item {
         // What the widget may ask the lesson to do. The item's JS offers only these.
         $testitem->speakvoices = $this->get_speak_voices();
         $this->set_listen_details($testitem);
+
+        // Result details are shown with the item's result, and the results page lists only items that count in the
+        // lesson grade. So a widget is offered the chance to send details only for such an item.
+        $testitem->detailsavailable = $this->widget_sends_details() && $this->grade_policy() === self::GRADE_USE;
 
         $testitem->gradepolicy = $this->grade_policy();
         $testitem->totalmarks = max(1, (int) ($itemrecord->{constants::TOTALMARKS} ?? 1));
@@ -824,7 +839,31 @@ MD;
     }
 
     /**
-     * The widget's score shows as the item's score in the review, like any other item.
+     * Clean the result details a widget sent, before the step is stored.
+     *
+     * The widget's page sends them to the learner's browser, which posts them with the step. Both are untrusted, and
+     * a learner can post anything, so the details are cleaned here with the same rules as everything else a widget
+     * sends (see widgettext). What is stored is a clean copy, or nothing if the details are not valid or are empty.
+     *
+     * @param \stdClass $step the posted step
+     * @return \stdClass the step to store
+     */
+    public static function clean_posted_step(\stdClass $step): \stdClass {
+        if (!property_exists($step, 'widgetdetails')) {
+            return $step;
+        }
+        $details = widgettext::clean_details($step->widgetdetails);
+        if ($details === null || ($details['summary'] === '' && !$details['rows'])) {
+            unset($step->widgetdetails);
+        } else {
+            $step->widgetdetails = $details;
+        }
+        return $step;
+    }
+
+    /**
+     * The widget's score shows as the item's score in the review, like any other item. If the widget sent details,
+     * they are offered as "answer details" and shown by the smartframeresults template.
      *
      * @param \stdClass $result the step result
      * @param \stdClass $itemquizdata the item's quiz data
@@ -833,5 +872,49 @@ MD;
         $result->hascorrectanswer = false;
         $result->hasincorrectanswer = false;
         $result->hasanswerdetails = false;
+
+        $context = self::build_details_context($result->widgetdetails ?? null);
+        if ($context) {
+            $result->hasanswerdetails = true;
+            $result->resultsdatajson = json_encode($context);
+        }
+    }
+
+    /**
+     * What the results template needs to show the stored details. They were cleaned when the step was posted, so this
+     * only copies what has the expected shape (an attempt stored before details existed, or by another route, may
+     * not) and works out the flags the template uses. Text is escaped by the template.
+     *
+     * @param mixed $stored the step's widgetdetails, as decoded from the stored attempt
+     * @return \stdClass|null null if there is nothing to show
+     */
+    public static function build_details_context($stored): ?\stdClass {
+        $details = is_object($stored) ? get_object_vars($stored) : (is_array($stored) ? $stored : []);
+        $summary = is_string($details['summary'] ?? null) ? $details['summary'] : '';
+        $rows = [];
+        $list = $details['rows'] ?? [];
+        foreach (is_array($list) ? $list : [] as $item) {
+            $row = is_object($item) ? get_object_vars($item) : (is_array($item) ? $item : []);
+            if (!is_string($row['label'] ?? null)) {
+                continue;
+            }
+            $value = is_string($row['value'] ?? null) ? $row['value'] : '';
+            $rows[] = (object) [
+                'label' => $row['label'],
+                'value' => $value,
+                'hasvalue' => $value !== '',
+                'isok' => ($row['ok'] ?? null) === true,
+                'notok' => ($row['ok'] ?? null) === false,
+            ];
+        }
+        if ($summary === '' && !$rows) {
+            return null;
+        }
+        return (object) [
+            'summary' => $summary,
+            'hassummary' => $summary !== '',
+            'rows' => $rows,
+            'hasrows' => (bool) $rows,
+        ];
     }
 }

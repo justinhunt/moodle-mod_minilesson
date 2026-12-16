@@ -37,6 +37,8 @@ $string['aiinstructions_step1'] = 'Paste these instructions into a new chat, or 
 $string['aiinstructions_step2'] = 'Describe the activity. For example: "A quiz on the past tense of 10 common verbs, with English and Japanese instructions, that reports a score."';
 $string['aiinstructions_step3'] = 'Try it in the chat, and ask for changes until you are happy with it.';
 $string['aiinstructions_step4'] = 'Say "Export it for Poodll", download the file it gives you, and upload it below.';
+$string['detailsrownotok'] = 'Not correct';
+$string['detailsrowok'] = 'Correct';
 $string['error:htmlencoding'] = 'The HTML file must be saved as UTF-8 text.';
 $string['error:importbase64'] = 'The widget file {$a} is not valid base64. Encode the file\'s bytes as plain base64, without a "data:" prefix.';
 $string['error:importboth'] = 'Give the widget either as widgethtml or as a file in customfile1, not both.';
@@ -73,6 +75,8 @@ $string['gradepolicy_help'] = 'Some widgets report a score, such as 3 out of 4. 
 * Ignore: the score is not used.
 * Save, but do not grade: the score is saved with the attempt, but does not count in the lesson grade.
 * Use as the item grade: the score counts in the lesson grade, scaled to the total marks. A learner who moves on before finishing scores 0.
+
+A widget made to do so can also send details of its result, such as which words were missed. They are shown with the item\'s result, under "See answer details", and only when you choose "Use as the item grade".
 
 A score sent by the widget is worked out in the learner\'s browser, so a learner could change it. Use it for practice, not for tests that matter.';
 $string['gradepolicy_ignore'] = 'Ignore';

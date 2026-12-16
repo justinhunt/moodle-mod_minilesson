@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template minilessonitem_smartframe/smartframeresults
+
+    The details a Smart Frame widget sent about its result, shown under "See answer details" on the finish page and
+    in the teacher's attempt report. The text came from the widget (it was cleaned when it was posted), so every
+    field is written escaped, with double braces, and never with triple braces. The heading says where it came from.
+
+    Context variables required for this template:
+    * hassummary - bool
+    * summary - string
+    * hasrows - bool
+    * rows - array of {label, value, hasvalue, isok, notok}
+
+    Example context (json):
+    {
+        "hassummary": true,
+        "summary": "7 of 10 words",
+        "hasrows": true,
+        "rows": [
+            {"label": "kia ora", "value": "said kiora", "hasvalue": true, "isok": false, "notok": true},
+            {"label": "whanau", "value": "", "hasvalue": false, "isok": true, "notok": false}
+        ]
+    }
+}}
+<div class="minilessonitem_smartframe_results p-3 bg-light">
+    <p class="small text-muted mb-2">{{#str}}fromactivity, minilessonitem_smartframe{{/str}}</p>
+    {{#hassummary}}
+        <p class="minilessonitem_smartframe_results_summary font-weight-bold fw-bold mb-2" dir="auto">{{summary}}</p>
+    {{/hassummary}}
+    {{#hasrows}}
+        <ul class="list-unstyled mb-0">
+            {{#rows}}
+                <li class="minilessonitem_smartframe_results_row d-flex align-items-baseline mb-1">
+                    <span class="mr-2 me-2 text-nowrap">
+                        {{#isok}}
+                            <i class="icon fa fa-check text-success fa-fw" aria-hidden="true"></i>
+                            <span class="sr-only visually-hidden">{{#str}}detailsrowok, minilessonitem_smartframe{{/str}}</span>
+                        {{/isok}}
+                        {{#notok}}
+                            <i class="icon fa fa-times text-danger fa-fw" aria-hidden="true"></i>
+                            <span class="sr-only visually-hidden">{{#str}}detailsrownotok, minilessonitem_smartframe{{/str}}</span>
+                        {{/notok}}
+                        {{^isok}}{{^notok}}<i class="icon fa fa-fw" aria-hidden="true"></i>{{/notok}}{{/isok}}
+                    </span>
+                    <span>
+                        <span class="minilessonitem_smartframe_results_label font-weight-bold fw-bold" dir="auto">{{label}}</span>
+                        {{#hasvalue}}<span class="minilessonitem_smartframe_results_value text-muted" dir="auto"> {{value}}</span>{{/hasvalue}}
+                    </span>
+                </li>
+            {{/rows}}
+        </ul>
+    {{/hasrows}}
+</div>

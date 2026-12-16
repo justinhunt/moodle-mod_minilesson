@@ -2672,6 +2672,21 @@ abstract class item implements \templatable, \renderable {
     }
 
     /**
+     * Clean a step that the learner's browser posted for this type of item, before it is stored.
+     *
+     * A step is whatever the browser sent: the item's JavaScript builds it, but a learner can post anything. An item
+     * type that puts text from an untrusted source in its step (a Smart Frame widget's result details, say) cleans
+     * it here, so what is stored is always clean and bounded. The rest of the step is stored as posted, and by
+     * default so is all of it.
+     *
+     * @param stdClass $step the posted step (index, hasgrade, grade and whatever else the item's JS added)
+     * @return stdClass the step to store
+     */
+    public static function clean_posted_step(stdClass $step): stdClass {
+        return $step;
+    }
+
+    /**
      * Is the community page (shared student submissions) on for this item?
      * Item types that support it (e.g. free speaking) override this.
      *

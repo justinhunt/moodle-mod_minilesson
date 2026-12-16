@@ -19,9 +19,9 @@
  * One message listener serves every widget on the page. A message is only acted on when it comes from a
  * mounted widget's own frame, in the protocol's format, and (after the hello) with that widget's current
  * instance id. Widgets run untrusted code, so nothing in a message is ever run or put into the page as HTML:
- * the host resizes the frame, hands on a checked score and, when the lesson offers them, runs the actions a
- * widget asks for (see Widget.handleRequest()). Text that comes from a widget goes through cleanText() before
- * anything uses it.
+ * the host resizes the frame, hands on a checked score and checked result details and, when the lesson offers
+ * them, runs the actions a widget asks for (see Widget.handleRequest()). Text that comes from a widget goes
+ * through cleanText() before anything uses it.
  *
  * Widgets are served with a sandbox policy that gives them an opaque origin, so their messages arrive with
  * the origin "null". "null" proves nothing on its own (any sandboxed frame has it), so the sender is known by
@@ -334,6 +334,7 @@ class Widget {
         this.gradeReporting = !!options.gradeReporting;
         this.onReady = options.onReady || (() => null);
         this.onGrade = options.onGrade || (() => null);
+        this.onDetails = options.onDetails || (() => null);
         this.actions = normalizeActions(options.actions);
         this.offers = normalizeOffers(options.offers);
         // Requests that have been accepted and not answered yet, by request id.
@@ -519,6 +520,9 @@ class Widget {
                 this.onGrade({earned: earned, possible: possible});
                 break;
             }
+            case 'details':
+                this.handleDetails(message.payload);
+                break;
             case 'request':
                 this.handleRequest(payload);
                 break;
@@ -529,6 +533,26 @@ class Widget {
                 // Unknown types are ignored, so later protocol additions do not break this host.
                 break;
         }
+    }
+
+    /**
+     * A widget sends details of its result, for the review of the attempt.
+     *
+     * Only when the lesson offered to take them, and only a message in the right shape: the host builds a clean copy
+     * of it, field by field (cleanDetails()), and passes on that copy and never the widget's own object.
+     *
+     * @param {*} payload the message's payload, as the widget sent it
+     */
+    handleDetails(payload) {
+        if (!this.offers.details || !isPlainObject(payload)) {
+            return;
+        }
+        const details = cleanDetails(payload);
+        if (details === null) {
+            log.debug('Widget details ignored: not in the right shape');
+            return;
+        }
+        this.onDetails(details);
     }
 
     /**
@@ -799,6 +823,7 @@ const stopListening = () => {
  * @param {Object} [options.offers] what the lesson tells the widget it can do: {speak: ['A', 'B'], listen, details}
  * @param {Function} [options.onReady] called with {uiLanguage} when the widget is ready
  * @param {Function} [options.onGrade] called with {earned, possible} for each valid final score
+ * @param {Function} [options.onDetails] called with the clean {summary, rows} for each valid details message, when offered
  * @returns {Widget|null} the widget, or null if the URL is not in the widget's folder
  */
 export const mount = (iframe, options) => {

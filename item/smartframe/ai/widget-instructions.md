@@ -63,7 +63,7 @@ Put this in the `<head>`, filled in for the activity:
 
 - It must be valid JSON (double quotes, no comments, no trailing commas). Keep the `id` attribute exactly
   `poodll-widget-manifest` and the `type` `application/json`.
-- `schemaVersion`: always `1`. `minimumHostProtocol`: `1`, or `2` if the widget speaks or listens (sections 6b and 6c).
+- `schemaVersion`: always `1`. `minimumHostProtocol`: `1`, or `2` if the widget speaks, listens or sends details (sections 6b, 6c and 6d).
 - `title`: required; the teacher sees it, and it names the frame for screen readers.
 - `id`: a short descriptive name.
 - `uiLanguages`: the **interface** languages the widget really has strings for, as BCP 47 tags (`en`, `ja`,
@@ -75,6 +75,8 @@ Put this in the `<head>`, filled in for the activity:
   `["A", "B"]`, together with `"minimumHostProtocol": 2`. Leave it out otherwise.
 - `capabilities.listen`: `true` only if the widget asks the lesson to listen to the learner (section 6c), together
   with `"minimumHostProtocol": 2`. Leave it out otherwise.
+- `capabilities.details`: `true` only if the widget sends details of its result for the teacher (section 6d),
+  together with `"capabilities.grade": true` and `"minimumHostProtocol": 2`. Leave it out otherwise.
 - Use only these fields.
 
 ## 4. The browser sandbox: what a widget can and can not do
@@ -143,7 +145,7 @@ The widget and the lesson talk only with `window.postMessage`. Every message has
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:init","instanceId":"abc123","payload":{"uiLanguage":"ja","parentOrigin":"https://school.example.org","gradeReportingEnabled":true,"capabilities":{"speak":["A","B"],"listen":false,"details":false}}}`
    Keep `instanceId` and put it in **every** later message. Switch to `uiLanguage` (with the fallback in
    section 5). Remember `gradeReportingEnabled`. `capabilities` says what the lesson can do for the widget
-   (section 6b); a widget that asks for nothing can ignore it.
+   (sections 6b to 6d); a widget that asks for nothing can ignore it.
 3. Widget -> lesson: `ready`, with the language actually used.
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:ready","instanceId":"abc123","payload":{"uiLanguage":"ja"}}`
 4. Widget -> lesson: `resize`, right after `ready` and whenever the content height changes.
@@ -151,6 +153,8 @@ The widget and the lesson talk only with `window.postMessage`. Every message has
 5. Lesson -> widget, sometimes: `measure` (the page width changed). Reply with a `resize`.
 6. Widget -> lesson, optional: `grade`, when the learner finishes a try (section 7).
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:grade","instanceId":"abc123","payload":{"earned":4,"possible":9,"final":true}}`
+7. Widget -> lesson, optional: `details`, what the teacher should know about the result (section 6d).
+   `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:details","instanceId":"abc123","payload":{"summary":"7 of 10 words","rows":[{"label":"kia ora","value":"said kiora","ok":false}]}}`
 
 If a second `init` arrives (the lesson restarted the session), use its new `instanceId` and send `ready` again.
 
@@ -415,6 +419,48 @@ micButton.addEventListener('click', async () => {
 });
 ```
 
+## 6d. Result details: tell the teacher more than the score (optional)
+
+A score such as 7 out of 10 does not say which answers were wrong. A widget can send the lesson a short list of
+details, and the lesson shows them with the item's result: under "See answer details" on the learner's finish
+page and in the teacher's attempt report, in a box headed "From the activity". Use it for what a teacher or
+learner would want to know: the words that were missed, what was heard, which step went wrong.
+
+- In the manifest: `"capabilities": {"grade": true, "details": true}` and `"minimumHostProtocol": 2`.
+- `init` says whether the lesson will take them: `payload.capabilities.details` is `true` or `false`. It is `true`
+  only if the teacher has set the item's score to "Use as the item grade", because the results page lists only
+  items that count in the grade. Send nothing when it is `false`; a message sent anyway is ignored.
+- The message is `details`, with the payload `{summary, rows}`. Both parts are optional:
+  - `summary`: one line of text, at most 200 characters ("7 of 10 words").
+  - `rows`: a list of at most 20 rows. Each row is `{label, value, ok}`: `label` is text of at most 80
+    characters (required), `value` is text of at most 200 characters, and `ok` is `true` (shown with a tick),
+    `false` (shown with a cross) or left out (no mark). Use them in order, most important first.
+  - Every text is plain text. Markup, links and web addresses are taken out, and long text is cut. A value that is
+    not text, a list that is too long or a row with no label makes the lesson drop the whole message, without
+    an answer, so keep to this shape.
+- The lesson keeps the last `details` message. Send it when the learner finishes a try, together with the score
+  (if they try again, send it again); send `{}` to clear it. A widget that sends no details shows none.
+- It does not replace the score: report that with `reportGrade()` as before. The learner's browser sends the
+  details with the rest of the answer, so a learner could change them, as they could the score: use them to inform,
+  never to decide anything.
+- Only send what the learner may see. Do not put the answers to questions they have not done in `value`.
+
+```js
+// In the existing listener, in the init branch, after gradeReportingEnabled is set:
+//     canSendDetails = !!(payload.capabilities && payload.capabilities.details === true);
+
+let canSendDetails = false;
+
+// summary: text (or ''). rows: [{label, value, ok}] with ok true, false or left out. Call it with the score.
+function reportDetails(summary, rows) {
+    if (canSendDetails && instanceId) {
+        send('details', {summary: String(summary || ''), rows: rows || []});
+    }
+}
+```
+
+For example, after a spelling test: `reportGrade(7, 10); reportDetails('7 of 10 words', missed.map((w) => ({label: w.target, value: 'you wrote ' + w.typed, ok: false})));`
+
 ## 7. Scores
 
 - Only for activities with a score (`capabilities.grade: true`), and only when `init` said
@@ -453,6 +499,9 @@ Check before you hand over the file, and fix anything that fails:
 - [ ] If the widget speaks: `capabilities.speak` lists exactly the voices used, `minimumHostProtocol` is `2`,
       the text spoken is plain text in the language being taught of at most 300 characters, the sound starts from
       a click or tap, and the widget works when `say()` returns `false`.
+- [ ] If the widget sends details: `capabilities.details` and `capabilities.grade` are `true`, `minimumHostProtocol`
+      is `2`, they are sent through `reportDetails()` only when `init` said they are on, with at most 20 rows of
+      plain text, and nothing in them that the learner should not see.
 - [ ] If the widget listens: `capabilities.listen` is `true`, `minimumHostProtocol` is `2`, the prompt is plain
       text of at most 150 characters, the answer is checked leniently, a typed answer is always there too, and
       the widget works when `hear()` gives a `code`.

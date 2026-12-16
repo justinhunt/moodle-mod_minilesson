@@ -12,8 +12,9 @@ what stops that JavaScript from acting as the person who is viewing it, and what
 - It can only load files from its own folder. It cannot send requests to Moodle or to any other
   site, submit forms, open windows, or move the main page to another address.
 - It can talk to the lesson only through a small set of messages: its height, an optional
-  score, and requests for things the lesson chooses to offer (speaking a text aloud, and listening
-  to the learner, who presses the lesson's own record button).
+  score, optional details of its result for the review pages, and requests for things the lesson
+  chooses to offer (speaking a text aloud, and listening to the learner, who presses the lesson's
+  own record button).
 
 ## Where the files are served from
 
@@ -137,13 +138,15 @@ The lesson treats every message as untrusted:
 
 - It only accepts messages from its own frame's window, with the anonymous origin `null`, and,
   after the first message, carrying a random instance id that the lesson gave the page.
-- It accepts six message types: `hello`, `ready`, `resize`, `grade`, `request` and `cancel`.
-  Anything else is ignored.
+- It accepts seven message types: `hello`, `ready`, `resize`, `grade`, `details`, `request` and
+  `cancel`. Anything else is ignored.
 - Nothing in a message is ever run, or added to the lesson page as HTML.
 - `resize` sets the frame's height, kept between 120 and 5000 pixels.
 - `grade` is only used when the item's grade setting allows it. It must be a final score, with
   whole numbers for points earned and points possible (possible between 1 and 100000, earned
   between 0 and possible). Otherwise it is ignored.
+- `details` is only used when the lesson offered to take it, and only in the fixed shape described
+  in "Result details for the review". Otherwise it is ignored.
 
 The lesson sends the page its interface language, whether scores are reported and which of the
 things in "Requests from the page" it offers. It sends no user details, and no Moodle data.
@@ -174,8 +177,9 @@ the page is code nobody on the site has read.
   kept. Control and invisible characters (including text direction overrides) are removed, as are
   `<` and `>`. Text that will be shown also loses links (`javascript:`, `data:`, `mailto:`,
   `https://` and the like), `www.` addresses and bare domain names, and is cut to a length limit.
-  Text is only ever shown as text, never as HTML. The server cleans again with the same rules
-  whatever it reads back from storage, because a stored value is whatever a browser sent.
+  Text is only ever shown as text, never as HTML. Result details are also cleaned by the server, with
+  the same rules, when the learner's browser posts them, because a posted answer is whatever a
+  browser sent (see "Result details for the review").
 
 ### Speaking a text aloud
 
@@ -239,13 +243,45 @@ sandbox has no access to it. What is and is not trusted:
 - **What the page learns.** The words, or one of a short list of error codes with fixed wording. It is
   never told what the speech service or the browser said.
 
+## Result details for the review
+
+A page that declares `details` (and a score, `grade`, with `minimumHostProtocol` 2) can send the lesson a
+short list of details about its result, such as which words were missed. They are shown with the item's
+result, under "See answer details" on the learner's finish page and in the teacher's attempt report. The
+lesson only takes them when the item's score is set to "Use as the item grade", because those pages list
+only items that count in the grade; for other items the page is told they are off and a message is ignored.
+Details are text that a page chose, shown to a teacher and a learner, so they are handled in three places:
+
+- **In the lesson page.** The message is `{summary, rows}`, where `summary` is at most 200 characters and
+  `rows` at most 20 rows of `{label, value, ok}` (label at most 80, value at most 200, `ok` true, false or
+  left out). The lesson builds a new object from those fields only, with every text cleaned with the strict
+  rules above. A message in the wrong shape (a list too long, a text that is not text, a row with no label)
+  is dropped whole, not repaired. The last valid message is kept, and an empty one clears it.
+- **When the answer is posted.** The learner's browser posts the details with the rest of the item's step, and
+  a learner can post anything, as easily as a page can. So the server cleans them again, with the PHP version
+  of the same rules, before the step is stored: `widgetdetails` is replaced by a clean copy, or removed if it
+  is not in the right shape or says nothing. What is stored is therefore always clean and small (at most
+  about 5800 characters for an item). The rest of the step is stored as it was posted, as for every item type.
+  This is a method the item type provides (`clean_posted_step()`) and `update_step_grade()` calls for the
+  item a step belongs to; item types that do not need it keep the step as it is.
+- **When they are shown.** Only as text, in a box headed "From the activity" that is labelled as coming from
+  the page. The template escapes every field and has no unescaped output, the text has its own direction
+  (`dir="auto"`), and a tick or a cross is also given in words for screen readers. The details are not part of
+  any spreadsheet or report column: the attempt reports use fixed columns, and the privacy export is the
+  user's own data as JSON. A stored copy that is not in the right shape (an attempt saved by an older version,
+  say) is read defensively: what cannot be read is left out.
+
+The page gets nothing back from a `details` message.
+
 ## What the sandbox does not prevent
 
 - **Misleading content.** The page decides what it shows. It could show a fake login box or other
   false instructions. Its ways of sending out what someone types are limited, but not all of them
   are closed:
-  - The score: points earned and points possible are numbers the page chooses, and teachers can
-    see them in the lesson's reports. A few characters could be hidden in them.
+  - The score and the result details: points earned and points possible are numbers the page chooses,
+    and teachers can see them in the lesson's reports. A few characters could be hidden in them. The
+    details are up to about 5800 characters of plain text that the page chooses, shown to the teacher and
+    the learner; the page could put something someone typed into it there.
   - WebRTC: a page can start a peer connection, and the server lookups that a peer connection
     makes are not covered by browser content security policies. This is a general limit of these
     policies, not something specific to Moodle.
@@ -272,6 +308,11 @@ types page in site administration.
   `serve()`).
 - `classes/local/package.php`: checks uploaded packages.
 - `templates/smartframe.mustache`: the sandboxed iframe.
-- `amd/src/widgethost.js`: the lesson's side of the message protocol.
+- `amd/src/widgethost.js`: the lesson's side of the message protocol (and the first cleaning of details).
+- `classes/itemtype.php`: `clean_posted_step()` (the server's cleaning of details) and `prepare_result()`.
+- `classes/local/widgettext.php`: the text cleaner and `clean_details()`.
+- `templates/smartframeresults.mustache`: how the details are shown.
+- In the parent plugin: `item::clean_posted_step()` (does nothing by default) and the call in
+  `utils::update_step_grade()`.
 - `amd/src/listenpanel.js`: the panel and recorder used when a page asks to listen.
 - `classes/external/speak.php`: the web service behind `speak`.

@@ -1,4 +1,9 @@
-Version 1.1.66 (Build 2026121405)
+Version 1.1.66 (Build 2026121406)
+- Smart Frame: a widget can now send details of its result, such as which words were missed. They show under "See answer
+  details" on the finish page and in the teacher's attempt report. This works for widgets made to use it, when the
+  item's score is set to "Use as the item grade". The text is cleaned on the server when the learner's answer is saved,
+  so it can hold no links or markup. Other item types are not changed: item types can now clean the step a learner's
+  browser sends before it is saved.
 - Speech recognition on sites that use streaming: if a learner stopped a recording before the connection to the speech
   service had started (a slow connection, or the moment its token was renewed), the recorder could stay on
   "recognizing" for ever. It now waits up to 5 seconds for the connection to start, then gives the words that were
