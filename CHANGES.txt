@@ -1,4 +1,8 @@
-Version 1.1.66 (Build 2026121404)
+Version 1.1.66 (Build 2026121405)
+- Speech recognition on sites that use streaming: if a learner stopped a recording before the connection to the speech
+  service had started (a slow connection, or the moment its token was renewed), the recorder could stay on
+  "recognizing" for ever. It now waits up to 5 seconds for the connection to start, then gives the words that were
+  recognised. If the connection never starts, it gives an empty result and the recorder is ready to use again.
 - Smart Frame: a widget can now ask the lesson to listen to the learner. The learner presses the lesson's own microphone
   button, and the widget gets back the words that were recognised. The recording is not saved, and the widget does not
   get it. You can set the longest recording on the item (up to 60 seconds, 30 if you set nothing). This works for widgets

@@ -15,6 +15,14 @@ define(['jquery', 'core/log'], function ($, log) {
         earlyaudio: [],
         finals: [],
         ready: false,
+        //true from init() until cancel(): a recording is in progress, so finish() means something. This is not the same
+        //as ready, which is only true once the server has begun its session, a little after the socket opens.
+        active: false,
+        //set when finish() was called before the session began, see finish(). The recorded audio waits in earlyaudio.
+        finishwhenready: false,
+        waittimer: null,
+        //how long finish() waits for a session that has not begun, in ms, before giving up with what it has.
+        beginwait: 5000,
         finaltext: '',
         lang: 'en-US',
         //turn_order restarts at zero on each new socket, so shift incoming turns past the previous
@@ -55,6 +63,8 @@ define(['jquery', 'core/log'], function ($, log) {
             this.maxturn = -1;
             this.generation = null;
             this.epoch++;
+            this.active = true;
+            this.finishwhenready = false;
             this.preparesocket();
         },
 
@@ -182,6 +192,7 @@ define(['jquery', 'core/log'], function ($, log) {
                     if (that.onterminated) {
                         that.onterminated();
                     }
+                    that.resumefinish();
                 }
             };
 
@@ -192,6 +203,7 @@ define(['jquery', 'core/log'], function ($, log) {
                     if (that.onterminated) {
                         that.onterminated();
                     }
+                    that.resumefinish();
                 }
             };
         },
@@ -278,12 +290,28 @@ define(['jquery', 'core/log'], function ($, log) {
         finish: function () {
             var that = this;
 
-            //this would be an event that occurs after recorder has stopped lets just ignore it
-            if (this.ready === undefined || !this.ready) {
+            //no recording in progress: this is a late call after cancel(), or after the result was delivered. Ignore it.
+            if (!this.active) {
                 return;
             }
             //already finishing
-            if (this.onterminated) {
+            if (this.onterminated || this.finishwhenready) {
+                return;
+            }
+
+            //The recording was stopped before the server began its session (a slow connection, or a token refresh that
+            //opened a new socket). Giving up here left the recorder waiting for a result for ever. The audio is held in
+            //earlyaudio and goes out when the session begins, so wait for that, up to beginwait. resumefinish() carries on
+            //when the session begins, or when the socket fails or closes first.
+            if (!this.ready && this.socket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(this.socket.readyState)) {
+                log.debug('TT Streamer waiting for the session to begin before finishing');
+                this.finishwhenready = true;
+                this.waittimer = setTimeout(function () {
+                    log.debug('TT Streamer gave up waiting for the session to begin');
+                    //closing the socket leaves nothing to wait for, so finish() delivers what it has
+                    that.doclosesocket();
+                    that.resumefinish();
+                }, this.beginwait);
                 return;
             }
             log.debug('committing universal response');
@@ -315,8 +343,26 @@ define(['jquery', 'core/log'], function ($, log) {
             }
         },
 
+        /*
+        * Carry on with a finish() that was waiting for the session to begin: the session has begun, or the socket
+        * failed or closed (or the wait ran out), so there is nothing more to wait for.
+         */
+        resumefinish: function () {
+            if (!this.finishwhenready) {
+                return;
+            }
+            this.finishwhenready = false;
+            clearTimeout(this.waittimer);
+            this.waittimer = null;
+            this.finish();
+        },
+
         cancel: function () {
             //a pending finish() must not deliver a transcript after we have been cancelled
+            this.active = false;
+            this.finishwhenready = false;
+            clearTimeout(this.waittimer);
+            this.waittimer = null;
             this.onterminated = null;
             this.epoch++;
             this.ready = false;
@@ -363,6 +409,8 @@ define(['jquery', 'core/log'], function ($, log) {
                 this.earlyaudio = [];
             }
             this.audiohelper.onSocketReady('fromsessioncreated');
+            //the recording was stopped before the session began, and finish() has been waiting for this
+            this.resumefinish();
         },
 
 

@@ -41,8 +41,9 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
     var RELEASE_TRIES = 50;
     var RELEASE_WAIT_MS = 200;
     // A recording is normally recognised in a second or two after it is stopped. If it is still waiting after this long
-    // it never will be (a recording stopped before the connection to the speech service was open gets no answer), and
-    // the recorder is put back to rest so it is not dead for the rest of the page view.
+    // it never will be, and the recorder is put back to rest so it is not dead for the rest of the page view. The
+    // streaming recogniser gives up by itself on a connection that never starts (ttstreamer waits 5 seconds), so this
+    // is only a last resort, for whatever else could leave the recorder waiting.
     var STALL_MS = 10000;
     var WATCH_MS = 1000;
 
