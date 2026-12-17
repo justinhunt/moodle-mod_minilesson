@@ -3,6 +3,11 @@ Version 1.1.66 (Build 2026121406)
   user, once a native language was set. The translation task was queued as the person who last saved the item, and that
   person may have no account on this site. It now uses that person only if their account can be used. If not, it uses the
   person viewing the lesson.
+- Audio Chat with Gemini 4 Live: the student's words could be saved wrongly. The transcript could show the AI's own last
+  question as the student's answer, or an answer the student never gave. The grade and the attempt report then used the
+  wrong text. The activity instructions are now sent to Gemini 4 Live in the way that avoids this. Other Gemini Live
+  models are not changed. Until you update, setting "Gemini Live model" to Gemini 3.8 Live in the Audio Chat settings
+  also avoids it.
 - Smart Frame: a widget can now send details of its result, such as which words were missed. They show under "See answer
   details" on the finish page and in the teacher's attempt report. This works for widgets made to use it, when the
   item's score is set to "Use as the item grade". The text is cleaned on the server when the learner's answer is saved,

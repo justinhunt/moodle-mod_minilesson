@@ -37,6 +37,13 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
     var OUTPUT_SAMPLE_RATE = 24000;
     var DEFAULT_MODEL = 'gemini-4-live';
 
+    // Models that get the activity instructions as a user turn (clientContent) rather than as a
+    // realtime text message. Gemini 4 Live treats a long realtimeInput.text as speech from the
+    // student, and then invents the transcript of what the student says next (the AI's own last
+    // question, or an answer nobody gave). As a user turn it transcribes faithfully. The other
+    // models are fine with the text message, so they are left as they were.
+    var CLIENTCONTENT_MODELS = ['gemini-4-live'];
+
     // How the boundaries of a user turn are decided. The server reports which mode it
     // baked into the ephemeral token, because the Constrained endpoint honours the
     // token's setup rather than the setup we send over the wire.
@@ -625,13 +632,25 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
             }
             log.debug('Gemini: flushing first message:');
             log.debug(self._pendingFirstMessage);
-            // Use realtimeInput.text per Google's WS tutorial (not clientContent).
-            self._sendWS({
-                realtimeInput: {
-                    text: self._pendingFirstMessage
-                }
-            });
-            log.debug('Gemini: first message sent via realtimeInput.text, waiting for model response...');
+            // Google's WS tutorial sends this as realtimeInput.text, which is what the other models get.
+            // Gemini 4 Live gets a complete user turn instead (see CLIENTCONTENT_MODELS).
+            var asturn = CLIENTCONTENT_MODELS.indexOf(self.setupConfig.model.replace(/^models\//, '')) !== -1;
+            if (asturn) {
+                self._sendWS({
+                    clientContent: {
+                        turns: [{role: 'user', parts: [{text: self._pendingFirstMessage}]}],
+                        turnComplete: true
+                    }
+                });
+            } else {
+                self._sendWS({
+                    realtimeInput: {
+                        text: self._pendingFirstMessage
+                    }
+                });
+            }
+            log.debug('Gemini: first message sent via ' + (asturn ? 'clientContent' : 'realtimeInput.text') +
+                ', waiting for model response...');
             self._pendingFirstMessage = null;
         },
 
