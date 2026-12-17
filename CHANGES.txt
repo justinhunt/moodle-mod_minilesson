@@ -1,4 +1,8 @@
 Version 1.1.66 (Build 2026121406)
+- Local translations: a lesson restored or imported from another site could fail to open, with an error about a missing
+  user, once a native language was set. The translation task was queued as the person who last saved the item, and that
+  person may have no account on this site. It now uses that person only if their account can be used. If not, it uses the
+  person viewing the lesson.
 - Smart Frame: a widget can now send details of its result, such as which words were missed. They show under "See answer
   details" on the finish page and in the teacher's attempt report. This works for widgets made to use it, when the
   item's score is set to "Use as the item grade". The text is cleaned on the server when the learner's answer is saved,

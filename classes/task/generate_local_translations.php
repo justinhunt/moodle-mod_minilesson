@@ -59,15 +59,50 @@ class generate_local_translations extends adhoc_task {
     /**
      * Ask for an item to be translated, unless that is already on the queue.
      *
+     * The user is only a preference. Callers pass the item's author, who may not exist on this site
+     * (a lesson restored or imported from another site keeps the author's id), or who may have been
+     * suspended or deleted since. The queue call throws for such a user, and this runs on page views,
+     * so an unusable user falls back to the current user, and failing that, to no user.
+     *
      * @param int $itemid
      * @param int $userid the user the AI is used on behalf of
      */
     public static function queue_for_item($itemid, $userid) {
+        global $USER;
+
         $task = new self();
         $task->set_custom_data((object) ['itemid' => (int) $itemid]);
-        if (!empty($userid)) {
+        $userid = self::first_usable_user([$userid, $USER->id ?? 0]);
+        if ($userid) {
             $task->set_userid($userid);
         }
         \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * The first of these user ids that an adhoc task can run as.
+     *
+     * This applies the same test as \core\task\manager::queue_adhoc_task() does.
+     *
+     * @param int[] $userids in order of preference
+     * @return int the user id, or 0 if none will do
+     */
+    protected static function first_usable_user(array $userids) {
+        foreach ($userids as $userid) {
+            if (empty($userid)) {
+                continue;
+            }
+            $user = \core_user::get_user($userid);
+            if (!$user) {
+                continue;
+            }
+            try {
+                \core_user::require_active_user($user, true, true);
+            } catch (\moodle_exception $e) {
+                continue;
+            }
+            return (int) $userid;
+        }
+        return 0;
     }
 }
