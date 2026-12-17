@@ -50,7 +50,7 @@ class itemform extends baseform {
      * @return void
      */
     protected function add_media_prompts() {
-        $this->add_media_upload(constants::MEDIAQUESTION, get_string('picture', self::fetch_component()), false, 'image', 1);
+        $this->add_media_upload(constants::MEDIAQUESTION, get_string('picture', self::fetch_component()), false, 'image', 2);
     }
 
     /**
