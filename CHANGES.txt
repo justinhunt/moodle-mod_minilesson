@@ -5,6 +5,7 @@ Version 1.1.66 (Build 2026121406)
   person viewing the lesson.
 - Audio Chat with Gemini 4 Live: Fixed poor implementation that caused issues of hallucination, lost context and mixed up AI and human turns
 - Requests to Cloud Poodll (tokens, speech, language models) are now sent as POST. Before, the access token, and the text to be spoken, were part of the URL.
+- Audio Chat with OpenAI and "Auto Send" off: after the first reply, the AI was given the instructions without the student's submission filled in, so it could make up details of it. Fixed.
 - Speech recognition (streaming): Fix for issue when students stopped mic too soon
 - Smart Frame: a widget can now listen (stt), speak (tts) and report details to results page
 - AI assistants can now change one piece of a long text without sending all of it again.

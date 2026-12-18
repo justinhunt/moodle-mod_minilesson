@@ -52,6 +52,8 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
         // Session options.
         audiochat_voice: "alloy",
         autocreateresponse: false,
+        // The activity instructions with the student's submission filled in. Set when the data channel opens.
+        sessioninstructions: '',
 
         // Input-buffer bookkeeping for "click to send" mode.
         datainputbuffer: false,
@@ -425,9 +427,13 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
             ).done(function (studentsubmission) {
                 log.debug("Loaded audio chat studentsubmission:", studentsubmission);
                 if (studentsubmission) {
-                    updateinstructions = updateinstructions.replace('{student submission}', studentsubmission);
+                    // split/join so that every occurrence is replaced, not just the first.
+                    updateinstructions = updateinstructions.split('{student submission}').join(studentsubmission);
                     self.itemdata.studentsubmission = studentsubmission;
                 }
+                // Keep the filled-in prompt: every response.create below carries instructions, and they
+                // replace the session's own, so each one needs this version and not the raw template.
+                self.sessioninstructions = updateinstructions;
 
                 var sessionupdate = {
                     type: "session.update",
@@ -636,7 +642,8 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
                 type: "response.create",
                 response: {
                     output_modalities: ["audio"],
-                    instructions: self.itemdata.audiochatinstructions,
+                    // The prompt with {student submission} filled in, not the raw template.
+                    instructions: self.sessioninstructions || self.itemdata.audiochatinstructions,
                     audio: {
                         output: {
                             voice: self.audiochat_voice,
