@@ -3,41 +3,15 @@ Version 1.1.66 (Build 2026121406)
   user, once a native language was set. The translation task was queued as the person who last saved the item, and that
   person may have no account on this site. It now uses that person only if their account can be used. If not, it uses the
   person viewing the lesson.
-- Audio Chat with Gemini 4 Live: the student's words could be saved wrongly. The transcript could show the AI's own last
-  question as the student's answer, or an answer the student never gave. The grade and the attempt report then used the
-  wrong text. The activity instructions are now sent to Gemini 4 Live in the way that avoids this. Other Gemini Live
-  models are not changed. Until you update, setting "Gemini Live model" to Gemini 3.8 Live in the Audio Chat settings
-  also avoids it.
-- Smart Frame: a widget can now send details of its result, such as which words were missed. They show under "See answer
-  details" on the finish page and in the teacher's attempt report. This works for widgets made to use it, when the
-  item's score is set to "Use as the item grade". The text is cleaned on the server when the learner's answer is saved,
-  so it can hold no links or markup. Other item types are not changed: item types can now clean the step a learner's
-  browser sends before it is saved.
-- Speech recognition on sites that use streaming: if a learner stopped a recording before the connection to the speech
-  service had started (a slow connection, or the moment its token was renewed), the recorder could stay on
-  "recognizing" for ever. It now waits up to 5 seconds for the connection to start, then gives the words that were
-  recognised. If the connection never starts, it gives an empty result and the recorder is ready to use again.
-- Smart Frame: a widget can now ask the lesson to listen to the learner. The learner presses the lesson's own microphone
-  button, and the widget gets back the words that were recognised. The recording is not saved, and the widget does not
-  get it. You can set the longest recording on the item (up to 60 seconds, 30 if you set nothing). This works for widgets
-  made to use it, on sites that have speech recognition set up.
-- Smart Frame: a widget can now ask the lesson to speak a piece of text aloud, in one of two computer voices. You choose
-  the two voices (and the speed) on the item. This works for widgets made to use it. Learners can use it up to 300 times
-  an hour for each item. The text is cleaned before it is spoken.
-- Smart Frame: groundwork for pages that ask the lesson to do things for them, such as speaking. A page can now send a
-  request and get an answer, and any text a page sends is cleaned before it is used. Pages are not offered anything
-  yet, so you will see no change.
-- AI assistants can now change one piece of a long text without sending all of it again, for example one sentence in a
-  Smart Frame widget page. The aigen_update_items web service takes "edits": each names a field, the text to find and the
-  new text. The text to find must occur exactly once. If one edit of an item fails, none of its edits are applied.
-- Smart Frame: a widget whose page is as tall as its frame (for example a page that uses 100vh) no longer makes the
-  frame grow without end. The frame now stops growing.
-- Smart Frame: the instructions for AI helpers now say how to change a widget that is already in a lesson: read the item,
-  then update it. They no longer say to export and import it, which only added a second item.
-- Added a "Full width" option to the media prompt upload (image, audio or video). Normally these are at most 400 pixels wide.
-  Turn it on to show a chart, map or table at the full width of the item. It is off unless you turn it on.
+- Audio Chat with Gemini 4 Live: Fixed poor implementation that caused issues of hallucination, lost context and mixed up AI and human turns
+- Speech recognition (streaming): Fix for issue when students stopped mic too soon
+- Smart Frame: a widget can now listen (stt), speak (tts) and report details to results page
+- AI assistants can now change one piece of a long text without sending all of it again.
+- Smart Frame: fix display of tall widgets
+- Smart Frame: the instructions for AI helpers now say how to change a widget that is already in a lesson.
+- Added a "Full width" option to the media prompt upload (image, audio or video).
 - Fixed backup and restore: the native language chooser setting of an item was not saved.
-- Fixed an error when adding or editing an Audio Chat item on servers using Alpine Linux.
+- Fixed an error when adding or editing an Audio Chat item on servers using Alpine Linux. #104
 
 Version 1.1.65 (Build 2026120400)
 - Conversation items now support MCP and import via json.
