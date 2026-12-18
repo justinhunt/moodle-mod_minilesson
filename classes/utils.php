@@ -210,7 +210,7 @@ class utils {
             $params["language"] = $language;
             $params["region"] = $region;
 
-            $resp = self::curl_fetch($url, $params);
+            $resp = self::curl_fetch($url, $params, 'post');
             $respobj = json_decode($resp);
             $ret = new \stdClass();
             if (isset($respobj->returnCode)) {
@@ -633,7 +633,7 @@ class utils {
         $params['wstoken'] = $token;
         $params['wsfunction'] = $functionname;
         $params['moodlewsrestformat'] = 'json';
-        $resp = self::curl_fetch($url, $params);
+        $resp = self::curl_fetch($url, $params, 'post');
         return json_decode($resp);
     }
 
@@ -723,7 +723,7 @@ class utils {
             'password' => $apisecret,
             'service' => 'cloud_poodll',
         ];
-        $tokenresponse = self::curl_fetch($tokenurl, $postdata);
+        $tokenresponse = self::curl_fetch($tokenurl, $postdata, 'post');
         if ($tokenresponse) {
             $respobject = json_decode($tokenresponse);
             if ($respobject && property_exists($respobject, 'token')) {
@@ -862,7 +862,7 @@ class utils {
         $params['sourcemimetype'] = 'unknown';
 
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
-        $response = self::curl_fetch($serverurl, $params);
+        $response = self::curl_fetch($serverurl, $params, 'post');
         if (!self::is_json($response)) {
             return false;
         }
@@ -1042,7 +1042,7 @@ class utils {
         }
 
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
-        $response = self::curl_fetch($serverurl, $params);
+        $response = self::curl_fetch($serverurl, $params, 'post');
 
         if (!self::is_json($response)) {
             return false;
@@ -1107,7 +1107,7 @@ class utils {
         $params['tokentype'] = $tokentype;
 
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
-        $response = self::curl_fetch($serverurl, $params);
+        $response = self::curl_fetch($serverurl, $params, 'post');
 
         if (!self::is_json($response)) {
             return false;
@@ -1219,7 +1219,7 @@ class utils {
         $params['region'] = $msregion;
 
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
-        $response = self::curl_fetch($serverurl, $params);
+        $response = self::curl_fetch($serverurl, $params, 'post');
         if (!self::is_json($response)) {
             return false;
         } else {
@@ -3051,7 +3051,7 @@ class utils {
         $params['region'] = $useregion;
         $params['engine'] = self::can_speak_neural($voice, $useregion) ? 'neural' : 'standard';
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
-        $response = self::curl_fetch($serverurl, $params);
+        $response = self::curl_fetch($serverurl, $params, 'post');
         if (!self::is_json($response)) {
             return false;
         }
