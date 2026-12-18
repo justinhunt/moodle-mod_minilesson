@@ -44,6 +44,12 @@ class utils {
      * cached token, and each refresh costs the recording audio.
      */
     const STREAMING_TOKEN_MINLIFE = 2 * MINSECS;
+    /**
+     * How long, in seconds, to wait before sending a Gemini Live token request the AI's instructions again, once
+     * a Cloud Poodll server has refused them.
+     */
+    const INSTRUCTIONS_RETRY_SECONDS = 900;
+
 
     public static function get_cloud_poodll_server() {
         $conf = get_config(constants::M_COMPONENT);
@@ -988,8 +994,35 @@ class utils {
         }
     }
 
-    public static function fetch_cloudpoodll_audiochat_token($contextid, $voice, $disablevad, $resumehandle = '',
-        $silencedurationms = 0, $turnmode = '', $model = '', $inputlanguage = '', $tools = '') {
+    /**
+     * Fetch a Gemini Live token from Cloud Poodll.
+     *
+     * @param int $contextid the lesson's context id
+     * @param string $voice the Gemini voice
+     * @param bool $disablevad true when Auto Send is off
+     * @param string $resumehandle session resumption handle, when reconnecting
+     * @param int $silencedurationms silence that ends a turn in auto mode
+     * @param string $turnmode auto or hybrid
+     * @param string $model the Gemini Live model
+     * @param string $inputlanguage language hint for the transcript
+     * @param string $tools comma separated tool names
+     * @param string $instructions the AI's instructions, for the token's systemInstruction. If the Cloud
+     *     Poodll server does not accept them (an older one), the token is fetched without them.
+     * @return string|false the token response as a JSON string. Its "instructions" is true only when the
+     *     server put the instructions in the token. False if no token could be fetched.
+     */
+    public static function fetch_cloudpoodll_audiochat_token(
+        $contextid,
+        $voice,
+        $disablevad,
+        $resumehandle = '',
+        $silencedurationms = 0,
+        $turnmode = '',
+        $model = '',
+        $inputlanguage = '',
+        $tools = '',
+        $instructions = ''
+    ) {
 
         $cloudpoodlltoken = false;
         $conf = get_config(constants::M_COMPONENT);
@@ -1042,19 +1075,47 @@ class utils {
         }
 
         $serverurl = self::get_cloud_poodll_server() . '/webservice/rest/server.php';
+
+        // The AI's instructions, to go in the token as systemInstruction. A cloud server that predates
+        // the key rejects the whole call (unknown keys are invalid parameters), so if it fails with the
+        // instructions we try again without them, and remember for a while that this server cannot take
+        // them. The caller sees from the "instructions" flag in the reply whether they are in the token.
+        $cache = \cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token');
+        $unsupportedkey = 'audiochatinstructions_unsupported';
+        $unsupportedsince = (int) $cache->get($unsupportedkey);
+        $trywithinstructions = $instructions !== '' && time() - $unsupportedsince > self::INSTRUCTIONS_RETRY_SECONDS;
+        if ($trywithinstructions) {
+            $thetoken = self::call_cloudpoodll_token_function($serverurl, $params + ['instructions' => $instructions]);
+            if ($thetoken !== false) {
+                return $thetoken;
+            }
+        }
+        $thetoken = self::call_cloudpoodll_token_function($serverurl, $params);
+        if ($thetoken !== false && $trywithinstructions) {
+            // Worked without the instructions and not with them.
+            $cache->set($unsupportedkey, time());
+        }
+        return $thetoken;
+    }
+
+    /**
+     * Call a Cloud Poodll web service that returns a token, and give back the token.
+     *
+     * @param string $serverurl the web service address
+     * @param array $params the request
+     * @return string|false the token response (a JSON string), or false if the call failed
+     */
+    protected static function call_cloudpoodll_token_function($serverurl, $params) {
         $response = self::curl_fetch($serverurl, $params, 'post');
 
         if (!self::is_json($response)) {
             return false;
-        } else {
-            $payloadobject = json_decode($response);
-            if (isset($payloadobject->returnCode) && $payloadobject->returnCode == 0 && isset($payloadobject->returnMessage)) {
-                $thetoken = $payloadobject->returnMessage;
-                return $thetoken;
-            } else {
-                return false;
-            }
         }
+        $payloadobject = json_decode($response);
+        if (isset($payloadobject->returnCode) && $payloadobject->returnCode == 0 && isset($payloadobject->returnMessage)) {
+            return $payloadobject->returnMessage;
+        }
+        return false;
     }
 
 

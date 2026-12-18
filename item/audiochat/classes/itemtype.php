@@ -101,6 +101,14 @@ class itemtype extends item {
     public const PROVIDER_TEXT = 'text';
 
     /**
+     * The longest instructions, in characters, that are put in a Gemini Live token. Longer ones are sent
+     * to the AI as the first turn of the chat instead. Keep in step with the cap in local_cpapi.
+     *
+     * @var int
+     */
+    public const MAX_TOKEN_INSTRUCTIONS = 100000;
+
+    /**
      * Default silence, in milliseconds, before the AI decides the student has finished
      * speaking and takes its turn. Used when the admin setting is unset or out of range.
      *
@@ -567,6 +575,25 @@ class itemtype extends item {
         $instructions = $this->fill_placeholders($instructions, $this->fetch_student_native_language());
         if (strpos($instructions, '{student submission}') !== false) {
             $instructions = str_replace('{student submission}', (string) $this->fetch_student_submission(), $instructions);
+        }
+        return $instructions;
+    }
+
+    /**
+     * The AI's whole instructions for a Gemini Live chat: the chat instructions, with every
+     * placeholder filled in, followed by what its tools do. The same text the page gives the
+     * browser as audiochatinstructions, except that {student submission} is filled in here.
+     *
+     * The server puts this in the token as systemInstruction. Anything the AI is told as a turn of
+     * the conversation is dropped when Gemini compresses a long chat, but systemInstruction is kept.
+     *
+     * @param string[] $toolnames the tools the token declares, from clean_tool_names()
+     * @return string
+     */
+    public function fetch_live_instructions(array $toolnames): string {
+        $instructions = $this->fetch_chat_instructions();
+        if (!empty($toolnames)) {
+            $instructions .= "\n\n" . $this->fetch_tool_instructions($toolnames, $this->fetch_chat_pictures());
         }
         return $instructions;
     }
@@ -1107,7 +1134,11 @@ class itemtype extends item {
                 $this->moduleinstance->id
             );
             $attemptrec = reset($attemptrec);
-            $sessiondatas = json_decode($attemptrec->sessiondata);
+            // No attempt yet, for example in a preview.
+            if (empty($attemptrec)) {
+                return '';
+            }
+            $sessiondatas = json_decode((string) $attemptrec->sessiondata);
 
             $studentsubmission = '';
             if (!empty($sessiondatas)) {

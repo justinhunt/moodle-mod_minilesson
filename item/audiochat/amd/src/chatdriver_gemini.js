@@ -20,8 +20,9 @@
  * Gemini Live API over a WebSocket, streaming 16 kHz PCM audio up and playing
  * 24 kHz PCM audio down via the Web Audio API.
  *
- * Backend contract: the driver fetches geminilive.php?contextid=N and expects
- * JSON {url, ephemeralToken, model} used to open the WebSocket.
+ * Backend contract: the driver posts the context id and item id to geminilive.php and expects
+ * JSON {url, ephemeralToken, model, turnmode, inputlanguage, tools, instructions} used to open the
+ * WebSocket. "instructions" is true when the activity instructions are in the token.
  *
  * @module     minilessonitem_audiochat/chatdriver_gemini
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
@@ -37,12 +38,15 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
     var OUTPUT_SAMPLE_RATE = 24000;
     var DEFAULT_MODEL = 'gemini-4-live';
 
-    // Models that get the activity instructions as a user turn (clientContent) rather than as a
-    // realtime text message. Gemini 4 Live treats a long realtimeInput.text as speech from the
-    // student, and then invents the transcript of what the student says next (the AI's own last
-    // question, or an answer nobody gave). As a user turn it transcribes faithfully. The other
-    // models are fine with the text message, so they are left as they were.
-    var CLIENTCONTENT_MODELS = ['gemini-4-live'];
+    // The activity instructions reach the AI in one of two ways, and the server says which in the token
+    // response (its "instructions" flag):
+    //   - In the token, as systemInstruction. This is what Gemini expects, and it is the only way the
+    //     instructions survive: Gemini drops the oldest turns of a long chat (sliding-window compression),
+    //     and instructions sent as a turn go with them. The first message is then just a short request.
+    //   - As the first turn of the chat (clientContent), when the token could not carry them, for example
+    //     when the Cloud Poodll server has not been updated. They are not sent as realtimeInput.text:
+    //     Gemini 4 Live treats a long text message as the student speaking, and then invents what the
+    //     student says next (the AI's own last question, or an answer nobody gave).
 
     // How the boundaries of a user turn are decided. The server reports which mode it
     // baked into the ephemeral token, because the Constrained endpoint honours the
@@ -162,6 +166,8 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
             outputAudioTranscription: {}
         },
         sessionResumptionToken: null,
+        // True when the token the server made carries the activity instructions (systemInstruction).
+        instructionsintoken: false,
         resumingSession: false,
         // After a reconnect, the interrupted turn never sends turnComplete on the new
         // socket, so the mic would stay muted. This flag tells the setupComplete
@@ -464,6 +470,8 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
             formData.append('sesskey', M.cfg.sesskey);
             formData.append('voice', self.audiochat_voice);
             formData.append('disablevad', !self.autocreateresponse);
+            // The server builds the AI's instructions from the item and puts them in the token.
+            formData.append('itemid', self.itemdata.id);
             // When resuming, the handle MUST be baked into the ephemeral token's
             // bidiGenerateContentSetup: the Constrained endpoint honours the token's
             // setup, not handle fields we add over the wire, so without this the
@@ -489,6 +497,11 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
                     throw new Error('geminilive endpoint returned ' + r.status);
                 }
                 return r.json();
+            }).then(function (sessionInfo) {
+                // Whether the instructions are in this token (see the note at the top). A server that
+                // does not know about them says nothing, which counts as no.
+                self.instructionsintoken = !!(sessionInfo && sessionInfo.instructions);
+                return sessionInfo;
             });
         },
 
@@ -610,10 +623,14 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
                 }
 
                 // Queue the first turn – sent once setupComplete arrives.
-                // Instructions are included here (not in setup.systemInstruction)
-                // because the Constrained endpoint strips fields not in the token.
-                self._pendingFirstMessage = instructions +
-                    '\n\nPlease introduce yourself to the student and explain todays topic.';
+                // The Constrained endpoint strips fields that are not in the token, so setup.systemInstruction
+                // would do nothing here. If the token carries the instructions, all that is left to ask is
+                // for the introduction. If not, the instructions go in the first turn.
+                var introrequest = 'Please introduce yourself to the student and explain todays topic.';
+                self._pendingFirstMessageIsTurn = !self.instructionsintoken;
+                self._pendingFirstMessage = self.instructionsintoken
+                    ? introrequest
+                    : instructions + '\n\n' + introrequest;
                 log.debug('Gemini: pendingFirstMessage set, setupComplete:');
                 log.debug(self._setupComplete);
 
@@ -632,9 +649,9 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
             }
             log.debug('Gemini: flushing first message:');
             log.debug(self._pendingFirstMessage);
-            // Google's WS tutorial sends this as realtimeInput.text, which is what the other models get.
-            // Gemini 4 Live gets a complete user turn instead (see CLIENTCONTENT_MODELS).
-            var asturn = CLIENTCONTENT_MODELS.indexOf(self.setupConfig.model.replace(/^models\//, '')) !== -1;
+            // The short request goes as realtimeInput.text, as in Google's WS tutorial. The whole instructions,
+            // when the token could not carry them, go as a complete user turn (see the note at the top).
+            var asturn = !!self._pendingFirstMessageIsTurn;
             if (asturn) {
                 self._sendWS({
                     clientContent: {

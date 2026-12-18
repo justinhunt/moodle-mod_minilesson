@@ -40,6 +40,10 @@ $resumehandle = optional_param('resumehandle', '', PARAM_RAW_TRIMMED);
 // The AI's tools for this item (show_media, end_chat), as a comma separated list. They must be baked
 // into the token: the Constrained endpoint silently drops tools that only the client's setup declares.
 $tools = optional_param('tools', '', PARAM_TEXT);
+// The audio chat item. With it, the AI's instructions are built here and go in the token as its
+// systemInstruction, which Gemini keeps for the whole chat. Without it (a page from before this was added),
+// or if they cannot go in the token, the browser sends them as the first turn of the chat.
+$itemid = optional_param('itemid', 0, PARAM_INT);
 
 // Silence, in milliseconds, before the server VAD commits end-of-speech in hybrid
 // turn mode. Deliberately far longer than any pause a student would leave, so the
@@ -85,6 +89,29 @@ $model = itemtype::get_geminilivemodel();
 // No tools unless this model and provider support them.
 $toolnames = itemtype::chat_tools_supported() ? itemtype::clean_tool_names($tools) : [];
 
+// The AI's instructions for the token. Left empty when there is no item, the person may not view the
+// lesson, or the text is too long for a token. Then the browser sends them itself.
+$instructions = '';
+if ($itemid && !empty($cm) && has_capability('mod/minilesson:view', $context)) {
+    $itemrecord = $DB->get_record(
+        constants::M_QTABLE,
+        ['id' => $itemid, 'minilesson' => $cm->instance, 'type' => constants::TYPE_AUDIOCHAT]
+    );
+    if ($itemrecord) {
+        try {
+            $moduleinstance = $DB->get_record(constants::M_TABLE, ['id' => $cm->instance], '*', MUST_EXIST);
+            $theitem = \mod_minilesson\utils::fetch_item_from_itemrecord($itemrecord, $moduleinstance, $context);
+            $instructions = $theitem ? $theitem->fetch_live_instructions($toolnames) : '';
+        } catch (\Throwable $e) {
+            debugging('Audio chat instructions for the token could not be built: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            $instructions = '';
+        }
+        if (\core_text::strlen($instructions) > itemtype::MAX_TOKEN_INSTRUCTIONS) {
+            $instructions = '';
+        }
+    }
+}
+
 $inputtranscription = new \stdClass();
 if ($inputlanguage !== '') {
     $inputtranscription->languageCodes = [$inputlanguage];
@@ -103,11 +130,20 @@ if ($provider == itemtype::PROVIDER_CLOUDPOODLL) {
         $turnmode,
         $model,
         $inputlanguage,
-        implode(',', $toolnames)
+        implode(',', $toolnames),
+        $instructions
     );
     if ($jsontoken) {
         header('Content-Type: application/json');
-        echo $jsontoken;
+        // Tell the browser plainly whether the instructions are in the token. The cloud server says so, and
+        // one that does not know about them says nothing.
+        $tokenobject = json_decode($jsontoken);
+        if (is_object($tokenobject)) {
+            $tokenobject->instructions = $instructions !== '' && !empty($tokenobject->instructions);
+            echo json_encode($tokenobject, JSON_UNESCAPED_SLASHES);
+        } else {
+            echo $jsontoken;
+        }
     } else {
         header('Content-Type: application/json');
         echo json_encode(['error' => 'Could not fetch token from CloudPoodll']);
@@ -163,6 +199,9 @@ $payload = [
 if (!empty($toolnames)) {
     $payload['bidiGenerateContentSetup']['tools'] = itemtype::get_tool_declarations($toolnames, itemtype::PROVIDER_GEMINI);
 }
+if ($instructions !== '') {
+    $payload['bidiGenerateContentSetup']['systemInstruction'] = ['parts' => [['text' => $instructions]]];
+}
 
 $curl = new curl();
 $curl->setHeader([
@@ -171,6 +210,12 @@ $curl->setHeader([
 ]);
 $response = $curl->post('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', json_encode($payload));
 $response = json_decode($response);
+if (empty($response->name) && $instructions !== '') {
+    // Google would not make the token with the instructions in it. Make it without, and the browser sends them.
+    $instructions = '';
+    unset($payload['bidiGenerateContentSetup']['systemInstruction']);
+    $response = json_decode($curl->post('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', json_encode($payload)));
+}
 
 header('Content-Type: application/json');
 // The turn mode actually baked into the token. The Constrained endpoint honours the
@@ -184,5 +229,7 @@ echo json_encode([
     'turnmode' => $turnmode,
     'inputlanguage' => $inputlanguage,
     'tools' => implode(',', $toolnames),
+    // True when the instructions are in the token, so the browser need not send them.
+    'instructions' => $instructions !== '',
 ]);
 die;

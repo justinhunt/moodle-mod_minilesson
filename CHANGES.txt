@@ -4,6 +4,7 @@ Version 1.1.66 (Build 2026121406)
   person may have no account on this site. It now uses that person only if their account can be used. If not, it uses the
   person viewing the lesson.
 - Audio Chat with Gemini 4 Live: Fixed poor implementation that caused issues of hallucination, lost context and mixed up AI and human turns
+- Audio Chat with Gemini: the activity instructions are now given to Gemini as its system instruction, so it keeps them in a long chat. Before, they were sent as the first message, and Gemini dropped them when it shortened a long chat. If the Cloud Poodll server does not support this yet, they are still sent as the first message, as before.
 - Requests to Cloud Poodll (tokens, speech, language models) are now sent as POST. Before, the access token, and the text to be spoken, were part of the URL.
 - Audio Chat with OpenAI and "Auto Send" off: after the first reply, the AI was given the instructions without the student's submission filled in, so it could make up details of it. Fixed.
 - Speech recognition (streaming): Fix for issue when students stopped mic too soon
