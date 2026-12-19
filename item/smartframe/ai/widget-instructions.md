@@ -170,6 +170,9 @@ If a second `init` arrives (the lesson restarted the session), use its new `inst
 
 **Reference code.** Put it at the end of the page's script, after `STRINGS` and your own code. Keep the checks.
 `applyLanguage(tag)` is yours: show the page in that language (one of the keys of `STRINGS`).
+The code in sections 6b to 6d, if you use it, goes **before** this block, not after it: the last lines of this
+block call `applyLanguage()` at once, and a `let` variable such as `speakVoices` can not be read until the line that
+declares it has run, so an `applyLanguage()` that looks at one would stop the page from starting.
 
 ```js
 const PROTOCOL = 'poodll-widget';
@@ -280,8 +283,8 @@ listen to, a dialogue with two speakers, a listening quiz. Do not use it for dec
   and never block the activity, or hide the answer, waiting for it. In your preview there is no lesson, so
   `request` rejects with `unsupported`: that is expected.
 
-Add this to the reference code in section 6 (the first block is a change to the `init` branch of the existing
-listener, the second is new code):
+Add this to the page's script, before the reference code in section 6 (the first block is a change to the `init`
+branch of the listener in that code, the second is new code):
 
 ```js
 // In the existing listener, in the init branch, after gradeReportingEnabled is set:
