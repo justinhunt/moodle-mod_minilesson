@@ -11,15 +11,18 @@ and tell them what you changed.
 - Make the widget as **one self-contained HTML file**, shown in your preview: in Claude an **HTML artifact**
   (not a React/JSX artifact), in ChatGPT an HTML canvas, in other tools whatever shows an HTML page.
 - Put all CSS, JavaScript, interface strings and small images **inside that one file** (section 2).
-- Include the basic lesson protocol code (section 6) from the start. It does nothing in your preview, so the file
-  the teacher tries is exactly the file that will run in the lesson.
-- **Build only what the activity needs.** Sections 6b to 6e (speaking, listening, result details) are options, and
-  most activities need none of them, or one. Add one when the teacher asks for it, or when the activity is plainly
-  about it: a listening quiz needs speaking, a say-the-word or reading-aloud activity needs listening, a scored
-  activity may want details. Do not add speech or a microphone to an activity about reading, typing, matching,
-  sorting or drawing just because they exist. Each one adds something for the teacher to set up (voices, the
-  recording time, the score setting), asks the learner for sound or the microphone, and uses a paid speech
-  service. If you are not sure, build it without, and say in one line that you can add it.
+- Put the section 6 reference code in from the first draft. It does nothing in your preview (there is no lesson to
+  talk to), but it means the file the teacher tries is exactly the file that will run in the lesson.
+- **Build only what the activity needs.** Speaking (6b) and listening (6c) are options, and most activities need
+  neither, or one. Add one when the teacher asks for it, or when the activity is plainly about it: a listening quiz
+  needs speaking, a say-the-word or reading-aloud activity needs listening. Do not add speech or a microphone to an
+  activity about reading, typing, matching, sorting or drawing just because they exist. Each one adds something for
+  the teacher to set up (voices, the recording time), asks the learner for sound or the microphone, and uses a paid
+  speech service. If you are not sure, build it without, and say in one line that you can add it.
+- **Result details (6d) go with a score.** A score says how many were right, not which ones, so a widget that
+  reports a score should normally send details with it: the words that were missed, what was heard, which step
+  went wrong. They are still an option: leave them out where there is nothing useful to tell. A widget with no
+  score has no details.
 - The teacher tries it and asks for changes. Change the same file each time; keep it complete and working.
 
 **Stage 2: export it when the teacher is happy** (they say "export it for Poodll", or similar).
@@ -84,8 +87,9 @@ Put this in the `<head>`, filled in for the activity:
   `["A", "B"]`, together with `"minimumHostProtocol": 2`. Leave it out otherwise.
 - `capabilities.listen`: `true` only if the widget asks the lesson to listen to the learner (section 6c), together
   with `"minimumHostProtocol": 2` (or `3` for a stream). Leave it out otherwise.
-- `capabilities.details`: `true` only if the widget sends details of its result for the teacher (section 6d),
-  together with `"capabilities.grade": true` and `"minimumHostProtocol": 2`. Leave it out otherwise.
+- `capabilities.details`: `true` if the widget sends details of its result for the teacher (section 6d), as most
+  widgets that report a score should, together with `"capabilities.grade": true` and `"minimumHostProtocol": 2`.
+  Leave it out for a widget with no score, or with nothing useful to report.
 - Use only these fields.
 
 ## 4. The browser sandbox: what a widget can and can not do
@@ -164,7 +168,7 @@ The widget and the lesson talk only with `window.postMessage`. Every message has
 5. Lesson -> widget, sometimes: `measure` (the page width changed). Reply with a `resize`.
 6. Widget -> lesson, optional: `grade`, when the learner finishes a try (section 7).
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:grade","instanceId":"abc123","payload":{"earned":4,"possible":9,"final":true}}`
-7. Widget -> lesson, optional: `details`, what the teacher should know about the result (section 6d).
+7. Widget -> lesson, with a score: `details`, what the teacher should know about the result (section 6d).
    `{"protocol":"poodll-widget","version":1,"type":"poodll-widget:details","instanceId":"abc123","payload":{"summary":"7 of 10 words","rows":[{"label":"kia ora","value":"said kiora","ok":false}]}}`
 8. Lesson -> widget, only while a request is open: `event`, something the lesson tells the widget before it answers
    (the words a learner has said so far, section 6c).
@@ -297,9 +301,8 @@ listen to, a dialogue with two speakers, a listening quiz. Do not use it for dec
   requests: at most 100 in one page view), `cancelled` (a newer `speak` took its place, which is normal),
   `denied` (the browser would not play sound: start it from a tap or click), or `failed`.
 - A new `speak` stops the one that is playing. Do not call it in a loop or on a timer.
-- **The widget must work without speech.** Show the text on the screen too, treat any rejection as "no sound",
-  and never block the activity, or hide the answer, waiting for it. In your preview there is no lesson, so
-  `request` rejects with `unsupported`: that is expected.
+- In your preview there is no lesson, so `request` rejects with `unsupported` and `say()` gives `false`: that is
+  expected.
 
 Add this to the page's script, before the reference code in section 6 (the first block is a change to the `init`
 branch of the listener in that code, the second is new code):
@@ -462,18 +465,17 @@ point: say the word for a picture, answer a question aloud, read a sentence. Do 
   the timer) above that, and do not put the only way to continue at the very bottom of the widget.
 - **One listen is open at a time, and only the learner or you can end it.** The recorder bar stays
   until the learner presses Cancel or finishes a recording, leaves the item, or two minutes pass. Until it
-  ends, another `listen` is answered `busy`, so disable your microphone button until `hear()` returns (a game that
-  keeps listening handles this with its own On / Off button: see "A game that keeps listening" below). If your
+  ends, another `listen` is answered `busy`, so disable your microphone button until `hear()` returns (a continuous
+  listening widget handles this with its own On / Off button: see "Continuous listening widgets" below). If your
   activity ends or moves on while a listen is open (a game over, a "Play again" button), call
   `cancelRequest('listen')`: the box closes, the microphone is released and `hear()` gives `{code: 'cancelled'}`.
 - **The lesson does not pause your widget while the learner records.** If it has a timer or moving parts, decide
   whether to pause them while `hear()` is open, and tell the learner. The recorder takes three presses (your
   button, then its own button to start and again to stop), so a game that needs a quick answer does not fit; make
-  it slow, or let the learner type. A game that keeps listening (below) needs only the recorder's two presses for
+  it slow. A continuous listening widget (below) needs only the recorder's two presses for
   a whole minute of words.
-- **The widget must work without the microphone.** Give a typed answer as well (a text box with a Check button),
-  show it at once when `listen` is `false`, and also after `denied`, `failed` or `unsupported`. Never block the
-  activity waiting for speech. In your preview there is no lesson, so `request` rejects with `unsupported`:
+- When `hear()` gives a `code` (`denied`, `failed`, `unsupported`), tell the learner in the interface language, so the
+  activity does not just sit there. In your preview there is no lesson, so `request` rejects with `unsupported`:
   that is expected.
 
 It uses the same `request()` function and response listener as section 6b. If the widget does not speak, add
@@ -502,7 +504,7 @@ async function hear(prompt) {
 }
 ```
 
-Use it from a click handler, with the typed answer as the way out:
+Use it from a click handler:
 
 ```js
 micButton.hidden = !canListen;              // after init
@@ -511,18 +513,18 @@ micButton.addEventListener('click', async () => {
     if (typeof heard.transcript === 'string') {
         checkAnswer(heard.transcript);          // your own lenient check
     } else if (heard.code !== 'cancelled') {
-        showTypedAnswer();                      // denied, failed, unsupported: type instead
+        showListenProblem(heard.code);          // your own code: tell the learner (denied, failed, unsupported)
     }
 });
 ```
 
-**A game that keeps listening.** If the learner says word after word (a shooting game, a quiz round), do not make
-them press your button and the recorder for every word. Ask for a **stream**: `request('listen', {stream: true},
-onEvent)`. The recording then runs on, and each time the speech service has finished with something the learner said
-(a turn, usually after a short pause), the lesson sends you those words as an event, while the recorder is still
-going. The request is answered `{ended: true}` when the
-recording ends: the learner pressed the recorder to stop, or the time ran out (30 seconds if the teacher set
-nothing, at most 60). A widget that uses it needs `"minimumHostProtocol": 3`.
+**Continuous listening widgets.** Some widgets should keep listening without making the user press start and stop on
+the mic button for each utterance, e.g. an arcade game where words on the screen are shot down as they are spoken. In
+these cases ask for a **stream**: `request('listen', {stream: true}, onEvent)`. The recording then runs on, and each
+time the speech service has finished with something the learner said (a turn, usually after a short pause), the
+lesson sends you those words as an event, while the recorder is still going. The request is answered
+`{ended: true}` when the recording ends: the learner pressed the recorder to stop, or the time ran out (30 seconds if
+the teacher set nothing, at most 60). A widget that uses it needs `"minimumHostProtocol": 3`.
 
 - An event is `{type: 'started'}` once the recorder is going, and `{type: 'words', transcript}` for each turn that
   is finished. `transcript` is only the words of that turn, as plain text, like what `hear()` gives. Treat each one
@@ -533,7 +535,7 @@ nothing, at most 60). A widget that uses it needs `"minimumHostProtocol": 3`.
   After the stop, or the end of the time, ask again: the recorder bar stays up, and the learner presses the recorder
   to carry on.
 - **Ask for the longest recording.** The recorder stops when the item's "Longest recording" runs out: 30 seconds if
-  nothing is set, 60 at most. A game that keeps listening wants the most, so set `timelimit` to `60` in the import
+  nothing is set, 60 at most. A continuous listening widget wants the most, so set `timelimit` to `60` in the import
   (or tell the teacher to set the item's "Longest recording" to 60 seconds). A short limit such as 10 seconds makes
   the learner press the recorder again every 10 seconds.
 - A turn ends when the learner stops for a moment, and the speech service decides when. A long pause in the middle of
@@ -542,7 +544,7 @@ nothing, at most 60). A widget that uses it needs `"minimumHostProtocol": 3`.
   short answers and word lists.
 - Most lessons can give the words as they come. If `streamsLive` (from `listenStream` in `init`) is `false`, the
   lesson can only recognise a recording after it ends: you still get the words, all at once, when the learner
-  stops. If the activity depends on speed, say so in your help text, or offer the typed answer first.
+  stops. If the activity depends on speed, say so in your help text.
 
 Give the learner one button that turns the microphone **on** and **off**. Add this to the 6c code (it uses `request()`
 with an `onEvent`, `canListen` and `cancelRequest()`):
@@ -584,7 +586,7 @@ async function micLoop(prompt, onWords, onStopped) {
         // The lesson ends a listen after two minutes with no recording and calls that 'failed': ask again.
         if (result.code === 'failed' && Date.now() - askedAt > 100000) { continue; }
         micOn = false;                             // cancelled in the bar, denied, unsupported, limit, any failure
-        onStopped(result.code);                    // say why, and offer the typed answer
+        onStopped(result.code);                    // your own code: tell the learner why
     }
     showMicState();
 }
@@ -601,15 +603,16 @@ function micOff() {                                // your Off button, and any t
   yourself: the learner turns it on, and a new game starts with it off.
 - The loop stops on every code except the two-minute end, so it never asks again and again after an error. If the
   learner presses Cancel in the bar, `micOn` goes false and the button says Off.
-- A page view allows 100 listens and each recording is one, so the typed answer is the way on after a very long
-  game.
+- A page view allows 100 listens and each recording is one, so after a very long game the loop stops with `limit`:
+  tell the learner.
 - Tell the learner what to press: "Press On, then press the recorder and say the words. Press the recorder again
   to stop. If the time runs out, press it again to carry on."
 
-## 6d. Result details: tell the teacher more than the score (optional)
+## 6d. Result details: tell the teacher more than the score
 
-A score such as 7 out of 10 does not say which answers were wrong. A widget can send the lesson a short list of
-details, and the lesson shows them with the item's result: on the item's row of the learner's finish page (under
+A score such as 7 out of 10 does not say which answers were wrong. A widget that reports a score should normally
+send the lesson a short list of details with it (it is still an option: leave it out if there is nothing useful to
+tell), and the lesson shows them with the item's result: on the item's row of the learner's finish page (under
 "See All Results", then "Answer Details: see details") and in the teacher's attempt report, in a box headed
 "From the activity". Use it for what a teacher or
 learner would want to know: the words that were missed, what was heard, which step went wrong.
@@ -655,8 +658,9 @@ For example, after a spelling test: `reportGrade(7, 10); reportDetails('7 of 10 
 
 ## 6e. Using more than one of these
 
-An activity that uses more than one of these (most use none, or one) can speak, listen and send details. The code
-in 6b to 6d shares `request()` and the response listener, so include that once. Put the script in this order:
+An activity can speak, listen and send details. Speaking and listening are options (most activities use neither, or
+one), while details usually go with a score. The code in 6b to 6d shares `request()` and the response listener, so
+include that once. Put the script in this order:
 
 1. `STRINGS`, `DEFAULT_LANGUAGE` and your own code. Your code must not use the reference code's variables
    (`embedded`, `params`, `PROTOCOL`, `instanceId`, `send`) at load time, because they are declared in step 3 and
@@ -700,7 +704,10 @@ call more than once.
 - If the learner presses the lesson's Next before the widget has reported anything, a score that is used as the
   grade counts as 0 out of the marks. Tell them on the screen what to press first ("Press Check before you go on").
 - The widget never moves the lesson on. The learner presses the lesson's own Next button when they are done.
-- An activity with no score is fine: set `capabilities.grade` to `false` and never call `reportGrade()`.
+- A widget that reports a score should normally send details with it (section 6d): the score says how many, the
+  details say which. Send them with the score, when the try ends or at each Check.
+- An activity with no score is fine: set `capabilities.grade` to `false` and never call `reportGrade()`. It has no
+  details either.
 
 ## 8. Quality
 
@@ -726,21 +733,22 @@ Check before you hand over the file, and fix anything that fails:
 - [ ] The height report measures the root element; no `100vh`/`height: 100%` on `html`, `body` or the root; no
       horizontal scroll at 320 px.
 - [ ] Scores are whole numbers, reported only through `reportGrade()` when a try ends or at each Check; the
-      learner is told what to press before they leave; you have said which Score setting the item needs.
+      learner is told what to press before they leave; you have said which Score setting the item needs; and the
+      score is sent with details (6d) unless there is nothing useful to tell.
 - [ ] Target-language content is the same in every interface language.
 - [ ] If the widget speaks: `capabilities.speak` lists exactly the voices used, `minimumHostProtocol` is `2`,
-      the text spoken is plain text in the language being taught of at most 300 characters, the sound starts from
-      a click or tap, and the widget works when `say()` returns `false`.
+      the text spoken is plain text in the language being taught of at most 300 characters, and the sound starts
+      from a click or tap.
 - [ ] If the widget sends details: `capabilities.details` and `capabilities.grade` are `true`, `minimumHostProtocol`
       is `2`, they are sent through `reportDetails()` only when `init` said they are on, with at most 20 rows of
       plain text, and nothing in them that the learner should not see.
 - [ ] If the widget listens: `capabilities.listen` is `true`, `minimumHostProtocol` is `2`, the prompt is plain
-      text of at most 150 characters, the answer is checked leniently, a typed answer is always there too, the
-      microphone button stays disabled until `hear()` returns, `cancelRequest('listen')` is called if the activity
-      ends while one is open, and the widget works when `hear()` gives a `code`.
+      text of at most 150 characters, the answer is checked leniently, the microphone button stays disabled until
+      `hear()` returns, `cancelRequest('listen')` is called if the activity ends while one is open, and the learner
+      is told when `hear()` gives a `code`.
 - [ ] If the widget asks for a stream (`stream: true`): `minimumHostProtocol` is `3`, a game's On / Off button
       calls `micLoop()` and `micOff()`, `micOff()` is called when the game is paused or ends, each `words` event is
-      compared like a typed answer, the item's `timelimit` is `60`, and the learner is told to press the recorder once
+      compared leniently, the item's `timelimit` is `60`, and the learner is told to press the recorder once
       to start and again to stop.
 
 ## 10. When a ZIP is needed
