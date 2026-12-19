@@ -33,8 +33,8 @@ and tell them what you changed.
   `maori-greetings.html`). If you can not make files, give the whole file in one code block and tell the
   teacher to save it as a `.html` file.
 - Tell the teacher in two or three lines what it does, its interface languages, whether it reports a
-  score, and if it speaks, listens or sends details (the teacher may have to set voices, the recording time or the
-  score setting on the item). They upload the file into a MiniLesson "Smart Frame" item.
+  score, and if it speaks, listens or sends details (the teacher may have to set voices, the recording time, the
+  interface language or the score setting on the item). They upload the file into a MiniLesson "Smart Frame" item.
 
 **Changing an existing widget:** if the teacher gives you a widget file (`.html`, or a `.zip`), change what they
 ask for and keep everything else: the manifest block, the protocol code and the rules here.
@@ -107,7 +107,7 @@ Write it for that from the start:
 - **Forms:** handle them in JavaScript and call `event.preventDefault()`; a form can not be sent anywhere.
 - **No workers, camera, microphone, downloads, full screen or external links.** Do not use the browser's own
   speech synthesis or recognition. To make the lesson speak, ask it to (section 6b); to listen to the learner,
-  ask it to (section 6c). The widget must still work when nothing is spoken or heard.
+  ask it to (section 6c).
 - Audio and video in the file (or the ZIP) work. Start playback from a click or tap.
 - The widget must work on its own too: in your preview and opened directly in a browser.
 
@@ -130,6 +130,12 @@ Write it for that from the start:
 - Choose the language like this: the page URL's `?lang=<tag>` for the first paint; then the language in the
   lesson's `init` message (section 6), which wins. If a requested language is not in `STRINGS`, try its base
   language (`fr-CA` -> `fr`), then the default. Set `<html lang="...">` to the language in use.
+- The item has its own **Interface language** setting (`uilanguage` in an import), `auto` by default. With `auto`
+  the lesson tries the learner's own native language, then the lesson's native language, then the learner's Moodle
+  language, and uses the first one that is in your `uiLanguages`. If none is, it uses your `defaultUiLanguage`. The
+  widget is only ever given one of its own languages, so every language in `uiLanguages` has to be complete and
+  good. If the teacher wants one language always (hints that are always in Japanese, say), tell them to set the
+  item's interface language to it.
 - If the teacher wants to check a language in your preview, add a small language switch that shows **only when
   the widget is not in a lesson** (when `embedded` in section 6 is false).
 
@@ -289,9 +295,11 @@ listen to, a dialogue with two speakers, a listening quiz. Do not use it for dec
 - In the manifest: `"capabilities": {"speak": ["A"]}` or `{"speak": ["A", "B"]}`, listing only the voices you use,
   and `"minimumHostProtocol": 2`. Use `A` for one speaker, and `A` and `B` for two (a dialogue). The teacher picks
   the actual voices and the speed on the item, for the language of the lesson, so only speak text in the
-  language being taught. In an import, `voicea` and `voiceb` are a voice name or `auto`; with `auto` the lesson
-  chooses a voice for its language when the item is saved. If the text depends on who is speaking (the woman and
-  the man), tell the teacher to check or choose the two voices on the item.
+  language being taught. In an import, `voicea` is a voice name or `auto`; with `auto` the lesson chooses a voice
+  for its language when the item is saved. `voiceb` left out, blank or `auto` gives voice B **the same voice as A**,
+  so a widget with two speakers needs `voiceb` set to a different voice (one woman and one man, say). If the text
+  depends on who is speaking (the woman and the man), tell the teacher which voice is which and to check the two
+  voices on the item.
 - `init` says which voices this lesson really has: `payload.capabilities.speak`, a list such as `["A","B"]`, empty
   if the lesson can not speak. Check it before you ask.
 - `request('speak', {text, voice, slow})`: `text` is plain text of at most 300 characters (no markup, and
@@ -301,6 +309,9 @@ listen to, a dialogue with two speakers, a listening quiz. Do not use it for dec
   requests: at most 100 in one page view), `cancelled` (a newer `speak` took its place, which is normal),
   `denied` (the browser would not play sound: start it from a tap or click), or `failed`.
 - A new `speak` stops the one that is playing. Do not call it in a loop or on a timer.
+- A text that has not been spoken before takes a few seconds to start, sometimes ten or more, because the lesson
+  makes the speech when it is asked for. Later plays of the same text are quick. While the request is waiting, show
+  that in the page ("Reading the question..."), and do not use timers that assume the sound starts at once.
 - In your preview there is no lesson, so `request` rejects with `unsupported` and `say()` gives `false`: that is
   expected.
 
@@ -428,7 +439,7 @@ async function playLines(lines) {
 ```
 
 Each line is a separate request to the lesson, and a line that has not been spoken before is made when it is asked
-for, so the first play of a long conversation has short waits between lines. Show where the learner is ("Line 2
+for, so the first play of a long conversation has waits between lines. Show where the learner is ("Line 2
 of 6") so the wait does not look like a fault.
 
 ## 6c. Listening: ask the lesson to listen to the learner (optional)
@@ -693,19 +704,20 @@ call more than once.
   the item's grade, worth `totalmarks` marks. A widget meant to count needs `2`: say so when you hand it over.
 - `earned` and `possible` are **whole numbers**: `possible` at least 1, `earned` from 0 to `possible`. Never
   percentages, decimals or strings. Example: 3 right out of 4 is `reportGrade(3, 4)`.
-- **The lesson takes the last score it receives, not the best.** `reportGrade()` sends it as final, and a score
+- **The lesson takes the last score it receives.** `reportGrade()` sends it as final, and a score
   that is not final is ignored. So:
   - one try (a quiz): report once, when the try ends (e.g. on the results screen);
   - a Check button: report at every Check, so the last Check is the score (a running score after each answer
     works the same way);
-  - a game the learner can play again: the last try counts, even if it was worse. If you want the best one to
-    count, keep the best score in the page and report that, and tell the learner. (The page forgets it if the
-    lesson is reloaded.)
-- If the learner presses the lesson's Next before the widget has reported anything, a score that is used as the
-  grade counts as 0 out of the marks. Tell them on the screen what to press first ("Press Check before you go on").
-- The widget never moves the lesson on. The learner presses the lesson's own Next button when they are done.
+  - a game the learner can play again: report at the end of each try, so the last try is the score.
+- If the learner leaves the item before the widget has reported anything, a score that is used as the grade counts
+  as 0 out of the marks. Tell them on the screen what to do first ("Press Check before you go on").
+- The widget never moves the lesson on; the learner does that with the lesson's own controls. Do not name those
+  controls (Next, Finish and so on) in the widget's text: which button the lesson shows depends on the lesson, and
+  can change after the widget is made. Say "before you go on" instead.
 - A widget that reports a score should normally send details with it (section 6d): the score says how many, the
-  details say which. Send them with the score, when the try ends or at each Check.
+  details say which. Send them together with the score, when the try ends or at each Check, so that both come
+  from the same try.
 - An activity with no score is fine: set `capabilities.grade` to `false` and never call `reportGrade()`. It has no
   details either.
 
