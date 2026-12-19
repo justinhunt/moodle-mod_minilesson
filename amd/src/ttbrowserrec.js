@@ -293,11 +293,13 @@ define(['jquery', 'core/log', 'mod_minilesson/ttwavencoder'], function ($, log, 
                         that.lastresultindex = i;
                         that.final_transcript += event.results[i][0].transcript + ' ';
                         that.oninterimspeechcapture(that.final_transcript);
+                        that.onturncapture(event.results[i][0].transcript);
                         continue;
                     }
 
                     if (event.results[i].isFinal) {
                         that.final_transcript += event.results[i][0].transcript + ' ';
+                        that.onturncapture(event.results[i][0].transcript);
                     } else {
                         var provisional_transcript = that.final_transcript + event.results[i][0].transcript;
                         //the interim and final events do not arrive in sequence, we dont want the length going down, its weird
@@ -413,7 +415,10 @@ define(['jquery', 'core/log', 'mod_minilesson/ttwavencoder'], function ($, log, 
         },
         oninterimspeechcapture: function () {
             // log.debug(speechtext);
-        }
+        },
+        //a finished stretch of speech (one result the browser has settled on), for an item that wants what was said
+        //as it is said
+        onturncapture: function () { }
 
     };//end of returned object
 });//total end

@@ -91,6 +91,8 @@ define(['jquery', 'core/log'], function ($, log) {
                                 let msg = res.DisplayText;
                                 that.finaltext += ' ' + msg;
                                 that.audiohelper.oninterimspeechcapture(that.finaltext);
+                                //a finished phrase, for an item that wants what was said as it is said
+                                that.audiohelper.onturncapture(msg);
                                 log.debug('Azure final: ' + msg);
                             }
                         }

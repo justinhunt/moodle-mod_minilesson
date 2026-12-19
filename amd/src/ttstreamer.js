@@ -14,6 +14,8 @@ define(['jquery', 'core/log'], function ($, log) {
         audiohelper: null,
         earlyaudio: [],
         finals: [],
+        //the turns that have been passed on as finished (see handlefinalresponse), by turn index
+        turnsdone: {},
         ready: false,
         //true from init() until cancel(): a recording is in progress, so finish() means something. This is not the same
         //as ready, which is only true once the server has begun its session, a little after the socket opens.
@@ -58,6 +60,7 @@ define(['jquery', 'core/log'], function ($, log) {
             this.audiohelper = theaudiohelper;
             this.lang = theaudiohelper.therecorder.lang;
             this.finals = [];
+            this.turnsdone = {};
             this.finaltext = '';
             this.turnbase = 0;
             this.maxturn = -1;
@@ -368,6 +371,7 @@ define(['jquery', 'core/log'], function ($, log) {
             this.ready = false;
             this.earlyaudio = [];
             this.finals = [];
+            this.turnsdone = {};
             this.finaltext = '';
             if (this.socket) {
                 this.doclosesocket();
@@ -435,6 +439,13 @@ define(['jquery', 'core/log'], function ($, log) {
             //the interim callback expects the cumulative transcript, not just this turn's text
             that.audiohelper.oninterimspeechcapture(that.finaltext);
             log.debug('TT Streamer final transcript update (turn ' + turnindex + '): ' + thistranscript);
+
+            //The words so far in a turn can still change until the service says the turn is over (a word it had
+            //guessed can be corrected), so an item that wants what was said as it is said waits for that, once per turn.
+            if (payload.end_of_turn && thistranscript.trim() !== '' && !that.turnsdone[turnindex]) {
+                that.turnsdone[turnindex] = true;
+                that.audiohelper.onturncapture(thistranscript);
+            }
         },
 
 

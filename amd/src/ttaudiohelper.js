@@ -66,6 +66,8 @@ define(
             onError: function () { },
             onfinalspeechcapture: function () { },
             oninterimspeechcapture: function () { },
+            //a finished stretch of speech (one turn), for an item that wants what was said as it is said
+            onturncapture: function () { },
 
 
             prepare_html: function () {

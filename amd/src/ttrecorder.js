@@ -36,6 +36,7 @@ define(
             usebrowserrec: false,
             currentTime: 0,
             stt_guided: false,
+            turncallback: null,
             recordonly: false,
             currentPrompt: false,
             speechtoken: '',
@@ -60,6 +61,9 @@ define(
                 var that = this;
                 this.uniqueid = opts['uniqueid'];
                 this.callback = opts['callback'];
+                // Optional: called with the text of each stretch of speech as soon as the recogniser has finished
+                // with it, while the recording goes on. Only the recognisers that work as the learner speaks do this.
+                this.turncallback = typeof opts['turncallback'] === 'function' ? opts['turncallback'] : null;
                 this.stt_guided = opts['stt_guided'] ? opts['stt_guided'] : false;
                 // Record only: capture the audio and hand it back, with no speech recognition at all.
                 this.recordonly = opts['recordonly'] ? opts['recordonly'] : false;
@@ -255,6 +259,9 @@ define(
                     that.browserrec.oninterimspeechcapture = function (speechtext) {
                         that.gotInterimRecognition(speechtext);
                     };
+                    that.browserrec.onturncapture = function (speechtext) {
+                        that.gotTurn(speechtext);
+                    };
 
 
                     //If we have a streaming token
@@ -275,6 +282,9 @@ define(
                     };
                     that.audiohelper.oninterimspeechcapture = function (speechtext) {
                         that.gotInterimRecognition(speechtext);
+                    };
+                    that.audiohelper.onturncapture = function (speechtext) {
+                        that.gotTurn(speechtext);
                     };
 
                     //If upload_transcriber
@@ -548,6 +558,12 @@ define(
                 message.capturedspeech = transcript;
                 //POINT
                 this.callback(message);
+            },
+
+            gotTurn: function (transcript) {
+                if (this.turncallback && transcript && transcript.trim() !== '') {
+                    this.turncallback(transcript);
+                }
             },
 
             cleanWord: function (word) {
