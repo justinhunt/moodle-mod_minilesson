@@ -16,9 +16,9 @@
 /**
  * The panel a Smart Frame item opens when its widget asks the lesson to listen to the learner.
  *
- * The widget never gets the microphone. The lesson shows its own speech recorder in a panel under the frame, the
- * learner presses the recorder's button, and the widget gets back the words that were recognised, as text. The
- * recording is not saved, and the widget does not get it.
+ * The widget never gets the microphone. The lesson shows its own speech recorder in a bar under the frame that stays at
+ * the bottom of the window while the widget is on screen, the learner presses the recorder's button, and the widget
+ * gets back the words that were recognised, as text. The recording is not saved, and the widget does not get it.
  *
  * @module     minilessonitem_smartframe/listenpanel
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
@@ -46,6 +46,10 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
     // is only a last resort, for whatever else could leave the recorder waiting.
     var STALL_MS = 10000;
     var WATCH_MS = 1000;
+    // After words come back the panel stays up this long before it closes. A widget that asks again straight away (a
+    // game that keeps listening) then finds it still there, so the panel does not blink out and in, and the page
+    // under it does not jump.
+    var HOLD_OPEN_MS = 300;
 
     return {
         /**
@@ -69,6 +73,7 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
             var discarding = false;
             var watcher = null;
             var recognizingSince = null;
+            var closeTimer = null;
 
             str.get_string('listennospeech', 'minilessonitem_smartframe').then(function(text) {
                 nospeech = text;
@@ -132,19 +137,30 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                 recorder.update_audio({isRecording: false, isRecognizing: false, isWaiting: false});
             };
 
-            // Answer the waiting request, once, and close the panel.
+            // Close the panel now.
+            var close = function() {
+                clearTimeout(closeTimer);
+                closeTimer = null;
+                $panel.addClass('d-none');
+                $prompt.addClass('d-none').text('');
+                $status.text('');
+            };
+
+            // Answer the waiting request, once, and close the panel. Words that came back keep the panel up for a
+            // moment (HOLD_OPEN_MS), in case the widget asks again at once; anything else closes it now.
             var finish = function(ok, value) {
                 if (!pending) {
                     return;
                 }
                 var request = pending;
                 pending = null;
-                $panel.addClass('d-none');
-                $prompt.addClass('d-none').text('');
-                $status.text('');
                 if (ok) {
+                    $status.text('');
+                    clearTimeout(closeTimer);
+                    closeTimer = setTimeout(close, HOLD_OPEN_MS);
                     request.resolve(value);
                 } else {
+                    close();
                     release();
                     request.reject(value);
                 }
@@ -225,15 +241,24 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                                 finish(false, {code: 'cancelled'});
                             }
                         });
+                        // Asked again while the panel was being held open: keep it, do not close it.
+                        clearTimeout(closeTimer);
+                        closeTimer = null;
                         // The prompt is the widget's, so it is only ever set as text.
                         $prompt.text(prompt).toggleClass('d-none', prompt === '');
                         $status.text('');
                         $panel.removeClass('d-none');
                         watch();
-                        if (typeof $panel[0].scrollIntoView === 'function') {
+                        // The panel sticks to the bottom of the window while any of the widget is on screen, so the
+                        // page is not scrolled to it: that would scroll the learner away from the widget. Only a
+                        // panel that is nowhere on screen (the learner had scrolled away from the whole item) is
+                        // brought into view.
+                        var box = $panel[0].getBoundingClientRect();
+                        var windowheight = window.innerHeight || document.documentElement.clientHeight;
+                        if ((box.bottom <= 0 || box.top >= windowheight) && typeof $panel[0].scrollIntoView === 'function') {
                             $panel[0].scrollIntoView({block: 'nearest'});
                         }
-                        $panel.trigger('focus');
+                        $panel[0].focus({preventScroll: true});
                     });
                 },
 
@@ -243,6 +268,7 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                 destroy: function() {
                     gone = true;
                     finish(false, {code: 'cancelled'});
+                    close();
                     release();
                 },
             };

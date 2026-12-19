@@ -39,6 +39,11 @@
     text by the item's JS (never as HTML) in a box headed "From the activity". The recorder is the lesson's own (the
     same partial free speaking uses), and the learner presses its button, so the microphone permission and the click
     are the learner's.
+
+    The panel is one short bar: the words on one side, the recorder and the cancel button on the other (they wrap
+    under the words on a narrow screen). It sticks to the bottom of the window while any of the widget is on screen,
+    so the learner never has to scroll away from the widget to find the recorder, and it rests under the widget when
+    there is room for both.
 }}
 {{> mod_minilesson/questionheader}}
 <div class="minilessonitem_smartframe_widget">
@@ -55,16 +60,23 @@
     {{/widgeturl}}
     {{#listenavailable}}
         <div class="minilessonitem_smartframe_listenpanel card mt-3 d-none" tabindex="-1" role="region"
-             aria-label="{{#str}}listenpanel, minilessonitem_smartframe{{/str}}">
-            <div class="card-header small text-uppercase font-weight-bold">{{#str}}fromactivity, minilessonitem_smartframe{{/str}}</div>
-            <div class="card-body">
-                <p class="minilessonitem_smartframe_listenprompt mb-3 d-none" dir="auto"></p>
-                {{> mod_minilesson/ttrecorder}}
-                <div class="timerstatus_{{uniqueid}} text-center small"></div>
-                <p class="minilessonitem_smartframe_listenstatus text-center text-muted mb-2" dir="auto" aria-live="polite"></p>
-                <p class="small text-muted text-center mb-2">{{#str}}listenhelp, minilessonitem_smartframe{{/str}}</p>
-                <div class="text-center">
-                    <button type="button" class="btn btn-secondary btn-sm minilessonitem_smartframe_listencancel">{{#str}}cancel, core{{/str}}</button>
+             aria-label="{{#str}}listenpanel, minilessonitem_smartframe{{/str}}"
+             style="position:sticky;bottom:0;z-index:10;box-shadow:0 -2px 8px rgba(0,0,0,.15);">
+            <div class="card-body" style="padding:.5rem .75rem;">
+                <div class="d-flex flex-wrap align-items-center justify-content-center" style="gap:.25rem 1rem;">
+                    <div style="flex:1 1 15rem;min-width:0;">
+                        <div class="small text-uppercase font-weight-bold text-muted">{{#str}}fromactivity, minilessonitem_smartframe{{/str}}</div>
+                        <p class="minilessonitem_smartframe_listenprompt mb-1 d-none" dir="auto"></p>
+                        <p class="minilessonitem_smartframe_listenstatus text-muted mb-1" dir="auto" aria-live="polite"></p>
+                        <p class="small text-muted mb-0">{{#str}}listenhelp, minilessonitem_smartframe{{/str}}</p>
+                    </div>
+                    <div class="text-center" style="flex:0 0 auto;">
+                        {{> mod_minilesson/ttrecorder}}
+                        <div class="timerstatus_{{uniqueid}} text-center small"></div>
+                    </div>
+                    <div style="flex:0 0 auto;">
+                        <button type="button" class="btn btn-secondary btn-sm minilessonitem_smartframe_listencancel">{{#str}}cancel, core{{/str}}</button>
+                    </div>
                 </div>
             </div>
         </div>
