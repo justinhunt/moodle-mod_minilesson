@@ -20,8 +20,8 @@
  * mounted widget's own frame, in the protocol's format, and (after the hello) with that widget's current
  * instance id. Widgets run untrusted code, so nothing in a message is ever run or put into the page as HTML:
  * the host resizes the frame, hands on a checked score and checked result details and, when the lesson offers
- * them, runs the actions a widget asks for (see Widget.handleRequest()). Text that comes from a widget goes
- * through cleanText() before anything uses it.
+ * them, runs the actions a widget asks for (see Widget.handleRequest()) and, while one runs, tells the widget what
+ * it has so far (see Widget.emit()). Text that comes from a widget goes through cleanText() before anything uses it.
  *
  * Widgets are served with a sandbox policy that gives them an opaque origin, so their messages arrive with
  * the origin "null". "null" proves nothing on its own (any sandboxed frame has it), so the sender is known by
@@ -63,6 +63,8 @@ const MAX_PARAMS_DEPTH = 4;
 const MAX_PARAMS_NODES = 500;
 // The most a result may hold when it is sent back, as JSON.
 const MAX_RESULT_LENGTH = 20000;
+// The most events an action may send the widget while one request is open (see Widget.emit()).
+const MAX_EVENTS = 200;
 const MIN_ACTION_TIMEOUT_MS = 1000;
 const MAX_ACTION_TIMEOUT_MS = 120000;
 // Names that are never accepted as keys of a widget's object.
@@ -278,9 +280,10 @@ const copyParams = (value) => {
 
 /**
  * Check the actions a lesson offers a widget, and keep the well-formed ones. An action is
- * {run: async (params, {signal}) => result, timeout: milliseconds, max: most requests per page view (optional),
+ * {run: async (params, {signal, emit}) => result, timeout: milliseconds, max: most requests per page view (optional),
  * replace: true if a new request for the action should stop the open one, which is answered as cancelled, in place
- * of being refused as busy (optional)}.
+ * of being refused as busy (optional)}. An action that has something to tell the widget before it is done (words
+ * heard so far) calls emit(data), with a plain object. The timeout counts from the last thing the action emitted.
  *
  * @param {Object} [actions] by action name
  * @returns {Map<string, Object>}
@@ -306,16 +309,17 @@ const normalizeActions = (actions) => {
 };
 
 /**
- * What the lesson tells the widget it offers: which voices it can speak with, and whether it can listen and
- * take details. Anything else in what was given is dropped.
+ * What the lesson tells the widget it offers: which voices it can speak with, whether it can listen (and whether the
+ * words come while the learner is still speaking) and take details. Anything else in what was given is dropped.
  *
  * @param {Object} [offers]
- * @returns {{speak: string[], listen: boolean, details: boolean}}
+ * @returns {{speak: string[], listen: boolean, listenStream: boolean, details: boolean}}
  */
 const normalizeOffers = (offers) => {
     const given = isPlainObject(offers) ? offers : {};
     const speak = Array.isArray(given.speak) ? ['A', 'B'].filter((voice) => given.speak.includes(voice)) : [];
-    return {speak: speak, listen: given.listen === true, details: given.details === true};
+    const listen = given.listen === true;
+    return {speak: speak, listen: listen, listenStream: listen && given.listenStream === true, details: given.details === true};
 };
 
 /**
@@ -580,7 +584,8 @@ class Widget {
      * action may limit how many a page view can make. The action runs with a time limit and can be stopped
      * (its signal), by a cancel, the time limit, a reload of the widget or the widget being removed. The
      * answer is {requestId, ok, result} or {requestId, ok: false, error: {code, message}} where the message
-     * is one of ERROR_MESSAGES: text from the action or from a server never reaches the widget.
+     * is one of ERROR_MESSAGES: text from the action or from a server never reaches the widget. Before the answer
+     * an action may send events, {requestId, data}, see emit().
      *
      * @param {Object} payload the message's payload, as the widget sent it
      */
@@ -630,17 +635,76 @@ class Widget {
         this.used.set(name, used + 1);
 
         const controller = new AbortController();
-        const entry = {action: name, instanceId: this.instanceId, controller: controller, timer: null};
-        entry.timer = setTimeout(() => this.settle(requestId, entry, false, 'failed'), action.timeout);
+        const entry = {
+            action: name, instanceId: this.instanceId, controller: controller, timer: null, timeout: action.timeout, events: 0,
+        };
+        this.arm(requestId, entry);
         this.pending.set(requestId, entry);
+        const emit = (data) => this.emit(requestId, entry, data);
         Promise.resolve()
-            .then(() => action.run(params, {signal: controller.signal}))
+            .then(() => action.run(params, {signal: controller.signal, emit: emit}))
             .then((result) => this.finish(requestId, entry, result))
             .catch((error) => {
                 // Only a code from the list is passed on. The error's own text never is.
                 const code = isObject(error) && typeof error.code === 'string' ? error.code : 'failed';
                 this.settle(requestId, entry, false, code);
             });
+    }
+
+    /**
+     * Start (or start again) the time limit of a request. It fails if nothing ends it in time.
+     *
+     * @param {string} requestId
+     * @param {Object} entry the pending request
+     */
+    arm(requestId, entry) {
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => this.settle(requestId, entry, false, 'failed'), entry.timeout);
+    }
+
+    /**
+     * Make a clean copy of what an action gave: a plain object that is not too big, or null.
+     *
+     * @param {*} value what the action gave
+     * @returns {Object|null}
+     */
+    cleanResult(value) {
+        let copy = null;
+        try {
+            const json = JSON.stringify(value === undefined ? {} : value);
+            if (typeof json === 'string' && json.length <= MAX_RESULT_LENGTH) {
+                copy = JSON.parse(json);
+            }
+        } catch (e) {
+            copy = null;
+        }
+        return isPlainObject(copy) ? copy : null;
+    }
+
+    /**
+     * An action has something to tell the widget while its request is still open (the words a learner has said so
+     * far). It is sent as a copy that has been checked, like a result is, and only while the request is waiting,
+     * at most MAX_EVENTS times. Each one starts the request's time limit again, so a request that is still doing
+     * something is not timed out, and one that has gone quiet is.
+     *
+     * @param {string} requestId
+     * @param {Object} entry the pending request
+     * @param {*} data what to tell the widget
+     * @returns {boolean} true if the widget was told
+     */
+    emit(requestId, entry, data) {
+        if (this.pending.get(requestId) !== entry || !this.instanceId || this.instanceId !== entry.instanceId
+                || entry.events >= MAX_EVENTS) {
+            return false;
+        }
+        const copy = this.cleanResult(data);
+        if (copy === null) {
+            return false;
+        }
+        entry.events++;
+        this.arm(requestId, entry);
+        this.send('event', {requestId: requestId, data: copy});
+        return true;
     }
 
     /**
@@ -651,16 +715,8 @@ class Widget {
      * @param {*} result what the action returned
      */
     finish(requestId, entry, result) {
-        let copy = null;
-        try {
-            const json = JSON.stringify(result === undefined ? {} : result);
-            if (typeof json === 'string' && json.length <= MAX_RESULT_LENGTH) {
-                copy = JSON.parse(json);
-            }
-        } catch (e) {
-            copy = null;
-        }
-        if (isPlainObject(copy)) {
+        const copy = this.cleanResult(result);
+        if (copy !== null) {
             this.settle(requestId, entry, true, copy);
         } else {
             this.settle(requestId, entry, false, 'failed');

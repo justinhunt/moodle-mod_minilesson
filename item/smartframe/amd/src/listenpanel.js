@@ -20,6 +20,12 @@
  * the bottom of the window while the widget is on screen, the learner presses the recorder's button, and the widget
  * gets back the words that were recognised, as text. The recording is not saved, and the widget does not get it.
  *
+ * A widget can ask for the words as they come ({stream: true}): the recording then runs on, and each time the
+ * recogniser has finished with something the learner said (a turn, usually after a short pause), those words are sent
+ * to the widget as an event, until the recording ends. A game that listens for word after word then needs no stop and
+ * start for each word. Only finished turns are sent: while the learner is still speaking the recogniser can change its
+ * mind about a word, and a word sent too soon could not be taken back.
+ *
  * @module     minilessonitem_smartframe/listenpanel
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -123,7 +129,9 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                         recognizingSince = null;
                         discarding = false;
                         reset();
-                        if (pending) {
+                        if (pending && pending.stream) {
+                            endStream('');
+                        } else if (pending) {
                             $status.text(nospeech);
                         }
                     }
@@ -166,6 +174,35 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                 }
             };
 
+            var splitWords = function(text) {
+                return String(text).trim().split(/\s+/).filter(Boolean);
+            };
+
+            // Stream: pass on the words of one finished turn.
+            var deliver = function(request, words) {
+                if (words.length) {
+                    request.sent += words.length;
+                    request.emit({type: 'words', transcript: words.join(' ').slice(0, MAX_TRANSCRIPT)});
+                }
+            };
+
+            // Stream: the recorder has a finished turn for us (only a recogniser that works as the learner speaks
+            // gives them, and only to a recorder that asked, see init() below).
+            var onTurn = function(text) {
+                if (pending && pending.stream && pending.live) {
+                    deliver(pending, splitWords(text));
+                }
+            };
+
+            // Stream: the recording has ended (the learner stopped it, or its time ran out). Everything said is in the
+            // text, and the turns passed on already are its first words: pass on whatever is left, which is all of it
+            // for a recogniser that does not work as the learner speaks.
+            var endStream = function(text) {
+                var request = pending;
+                deliver(request, splitWords(text).slice(request.sent));
+                finish(true, {ended: true});
+            };
+
             // What the recorder tells us. It tells every kind of item, so only the ones that matter here are used.
             var onMessage = function(message) {
                 if (!message) {
@@ -181,15 +218,27 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                 }
                 switch (message.type) {
                     case 'speech':
-                        finish(true, {transcript: String(message.capturedspeech).slice(0, MAX_TRANSCRIPT)});
+                        if (pending.stream) {
+                            endStream(String(message.capturedspeech));
+                        } else {
+                            finish(true, {transcript: String(message.capturedspeech).slice(0, MAX_TRANSCRIPT)});
+                        }
                         break;
                     case 'nospeech':
-                        $status.text(nospeech);
+                        if (pending.stream) {
+                            endStream('');
+                        } else {
+                            $status.text(nospeech);
+                        }
                         break;
                     case 'recording':
                         // The recorder only starts when nothing is being recognised, so what was thrown away is over.
                         discarding = false;
                         $status.text('');
+                        if (pending.stream && !pending.live) {
+                            pending.live = true;
+                            pending.emit({type: 'started'});
+                        }
                         break;
                     case 'micerror':
                         if (QUIET.indexOf(message.name) === -1) {
@@ -202,7 +251,7 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
 
             if (itemdata.listenavailable && $panel.length) {
                 recorder = ttrecorder.clone();
-                recorder.init({uniqueid: itemdata.uniqueid, callback: onMessage, stt_guided: false});
+                recorder.init({uniqueid: itemdata.uniqueid, callback: onMessage, stt_guided: false, turncallback: onTurn});
                 $cancel.on('click', function() {
                     finish(false, {code: 'cancelled'});
                 });
@@ -212,15 +261,20 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                 /**
                  * Open the panel and wait for the learner to say something.
                  *
-                 * @param {Object} params what the widget sent: {prompt (optional text to show the learner)}
+                 * @param {Object} params what the widget sent: {prompt (optional text to show the learner), stream
+                 * (optional, true to get the words as they come)}
                  * @param {AbortSignal} signal aborted when the request is cancelled, times out, or the widget goes
-                 * @return {Promise<Object>} resolves {transcript}; rejects {code}
+                 * @param {Function} [emit] sends the widget an event, for a stream
+                 * @return {Promise<Object>} resolves {transcript}, or {ended: true} for a stream; rejects {code}
                  */
-                listen: function(params, signal) {
+                listen: function(params, signal, emit) {
                     if (!recorder || gone) {
                         return Promise.reject({code: 'failed'});
                     }
                     if (params.prompt !== undefined && typeof params.prompt !== 'string') {
+                        return Promise.reject({code: 'invalid'});
+                    }
+                    if (params.stream !== undefined && (typeof params.stream !== 'boolean' || typeof emit !== 'function')) {
                         return Promise.reject({code: 'invalid'});
                     }
                     if (pending) {
@@ -233,7 +287,11 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                             reject({code: 'cancelled'});
                             return;
                         }
-                        var mine = {resolve: resolve, reject: reject};
+                        // A stream also holds whether the recorder is going, and how many words have been passed on.
+                        var mine = {
+                            resolve: resolve, reject: reject, stream: params.stream === true, emit: emit,
+                            live: false, sent: 0,
+                        };
                         pending = mine;
                         // Cancelled, timed out, or the widget is gone: close the panel and stop the recorder.
                         signal.addEventListener('abort', function() {
@@ -260,6 +318,16 @@ define(['jquery', 'core/log', 'core/str', 'mod_minilesson/ttrecorder', 'miniless
                         }
                         $panel[0].focus({preventScroll: true});
                     });
+                },
+
+                /**
+                 * Does this lesson's recogniser give the words while the learner is still speaking? Most do (the
+                 * browser's own, and the streaming services). If not, a stream gives all the words at the end.
+                 *
+                 * @return {boolean}
+                 */
+                canStream: function() {
+                    return !!recorder && (recorder.usebrowserrec === true || recorder.is_streaming === true);
                 },
 
                 /**

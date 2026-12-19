@@ -179,6 +179,20 @@ final class package_test extends \advanced_testcase {
     }
 
     /**
+     * Protocol 3 added events (a listen that gives the words as they come), so a widget that needs them can say so,
+     * and is accepted by this host.
+     */
+    public function test_a_widget_can_ask_for_the_protocol_with_events(): void {
+        $this->resetAfterTest();
+        $this->assertGreaterThanOrEqual(3, package::HOST_PROTOCOL);
+        $manifest = $this->read($this->manifest(['listen' => true], ['minimumHostProtocol' => 3]));
+        $this->assertSame(3, $manifest->minimumHostProtocol);
+        $this->assertTrue($manifest->capabilities->listen);
+        // A widget that does not need events is not made to ask for them.
+        $this->assertSame('', $this->refusal($this->manifest(['listen' => true], ['minimumHostProtocol' => 2])));
+    }
+
+    /**
      * A manifest that asks for a newer protocol than this host speaks is still refused.
      */
     public function test_newer_protocol_is_refused(): void {

@@ -88,7 +88,7 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
                     timeout: LISTEN_TIMEOUT_MS,
                     max: MAX_LISTEN_REQUESTS,
                     run: function(params, context) {
-                        return self.listener.listen(params, context.signal);
+                        return self.listener.listen(params, context.signal, context.emit);
                     },
                 };
             }
@@ -102,7 +102,12 @@ define(['jquery', 'core/log', 'core/ajax', 'minilessonitem_smartframe/widgethost
                     uiLanguage: itemdata.uilanguage,
                     gradeReporting: itemdata.gradepolicy === GRADE_RECORD || itemdata.gradepolicy === GRADE_USE,
                     resizes: itemdata.widgetresizes,
-                    offers: {speak: self.voices, listen: !!self.listener, details: !!itemdata.detailsavailable},
+                    offers: {
+                        speak: self.voices,
+                        listen: !!self.listener,
+                        listenStream: !!self.listener && self.listener.canStream(),
+                        details: !!itemdata.detailsavailable,
+                    },
                     actions: actions,
                     onGrade: function(score) {
                         log.debug('Widget score ' + score.earned + '/' + score.possible);

@@ -172,6 +172,12 @@ the page is code nobody on the site has read.
 - **Answers are fixed text.** An answer is a result, or an error code from a short list with a
   fixed message. Text from a server, a speech service or an error is never passed back to the page.
   A result is a small plain object.
+- **Events while a request is open (protocol 3).** An action can tell the page something before it
+  answers, as an `event` message, `{requestId, data}`. It is sent only while that request is waiting
+  and the page is still the one that asked. `data` is copied like a result is (a small plain object, at
+  most 20000 characters of JSON), at most 200 events are sent for one request, and each one starts the
+  request's time limit again, so a request that has gone quiet still ends. The page can send nothing
+  through an event: it only receives them.
 - **Text from the page is cleaned.** Any text that a page sends and the lesson uses (text to
   be spoken, a prompt, details for a review page) is cleaned before it is used: only plain text is
   kept. Control and invisible characters (including text direction overrides) are removed, as are
@@ -210,9 +216,9 @@ say a text in one of the item's two voices. What is and is not trusted:
 
 ### Listening to the learner
 
-A page that declares it listens (`"listen": true` in its manifest, with `minimumHostProtocol` 2) can ask
-the lesson to listen to the learner and give back what was said. The page never gets the microphone: the
-sandbox has no access to it. What is and is not trusted:
+A page that declares it listens (`"listen": true` in its manifest, with `minimumHostProtocol` 2, or 3 if it
+asks for a stream, below) can ask the lesson to listen to the learner and give back what was said. The
+page never gets the microphone: the sandbox has no access to it. What is and is not trusted:
 
 - **The learner does it, in the lesson's own controls.** The lesson shows its own speech recorder in a
   panel under the frame, in the lesson page, outside the sandbox. The browser's microphone permission
@@ -237,6 +243,17 @@ sandbox has no access to it. What is and is not trusted:
 - **Leaving.** Cancel, the page cancelling, the page reloading, the learner leaving the item and the time
   limit all stop the recording and release the microphone. Words that arrive late from a recording that was
   cancelled are thrown away, and are never given to a later request.
+- **A stream gives the words sooner, and nothing more.** A page can ask `{stream: true}` to get the words
+  while the recording is still going, as events: `{type: 'started'}` once the recorder is going, and
+  `{type: 'words', transcript}` for each turn the recogniser has finished (the transcript cut to 2000
+  characters, as above). Only finished turns are sent, because the words of a turn can change until it is
+  over. The page learns nothing that it would not learn when the recording ends: only the time it learns it
+  differs. The recording is still the learner's own press of the recorder's button, limited to the item's
+  time limit (60 seconds at most), and the page cannot restart it: when it ends the request is answered
+  `{ended: true}`, and the page can ask again, but the learner must press the recorder again. The recorder's
+  button is also the learner's way to stop. A recogniser that does not work as the learner speaks gives all
+  the words in one event at the end. To get the finished turns, the lesson's recorder is given a callback
+  that it calls only for a recorder that asked for it, so no other item is affected.
 - **When it is not offered.** The page is told it cannot listen (and a request is "unsupported") when its
   manifest does not declare `listen`, or the site has no speech service set up. A learner who refuses the
   microphone gives the page `denied`. The page must work without it, with a typed answer.

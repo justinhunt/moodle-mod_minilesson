@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'minilessonitem_smartframe';
 $plugin->release      = '2.0';
-$plugin->version      = 2026121900;
+$plugin->version      = 2026121901;
 $plugin->requires     = 2022041900;
 $plugin->supported    = [400, 501];
 $plugin->maturity     = MATURITY_STABLE;
