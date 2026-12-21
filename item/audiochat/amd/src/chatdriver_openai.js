@@ -381,9 +381,17 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
                     signal: self.abortcontroller.signal
                 });
                 if (!sdpResponse.ok) {
-                    log.debug("Failed /rtc:", await sdpResponse.text());
-                    self._fire('onStateChange', 'error');
-                    return;
+                    // The server says why, in words for this user, when OpenAI did not accept the offer.
+                    var failure = await sdpResponse.text();
+                    log.debug("Failed /rtc:", failure);
+                    var rtcerror = new Error('openairtc endpoint returned ' + sdpResponse.status);
+                    try {
+                        var failureinfo = JSON.parse(failure);
+                        rtcerror.usermessage = (failureinfo && failureinfo.message) || '';
+                    } catch (ignore) {
+                        rtcerror.usermessage = '';
+                    }
+                    throw rtcerror;
                 }
                 log.debug("Received SDP answer from server");
                 var answer = await sdpResponse.text();

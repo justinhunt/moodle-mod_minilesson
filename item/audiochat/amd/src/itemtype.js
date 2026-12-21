@@ -191,10 +191,12 @@ define(
                     },
                     onError: function (err) {
                         log.debug('Chat driver error:', err);
-                        // Cloud Poodll will start no more chats for now. Say so, or the student is left
-                        // with a chat that never starts.
-                        if (err && err.quotamessage) {
-                            notification.alert('', err.quotamessage);
+                        // The server says why the chat could not start when Cloud Poodll will start no more
+                        // chats for now (quotamessage), or OpenAI did not accept it (usermessage). Show it, or
+                        // the student is left with a chat that never starts.
+                        var whynot = err && (err.quotamessage || err.usermessage);
+                        if (whynot) {
+                            notification.alert('', whynot);
                         }
                     },
                     onToolCall: function (call) {
