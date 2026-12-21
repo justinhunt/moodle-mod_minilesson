@@ -379,6 +379,7 @@ $string['recordingaiheader'] = 'Recording and AI options';
 $string['displaysubs'] = '{$a->subscriptionname} : expires {$a->expiredate}';
 $string['noapiuser'] = "No API user entered. MiniLesson will not work correctly.";
 $string['noapisecret'] = "No API secret entered. MiniLesson will not work correctly.";
+$string['cloudpoodllquota'] = 'Your Cloud Poodll account has reached its usage limit for now.';
 $string['credentialsinvalid'] = "The API user and secret entered could not be used to get access. Please check them.";
 $string['appauthorised'] = "Poodll MiniLesson is authorised for this site.";
 $string['appnotauthorised'] = "Poodll MiniLesson is NOT authorised for this site.";

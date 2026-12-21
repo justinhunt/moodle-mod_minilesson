@@ -27,8 +27,8 @@
  */
 define(
     ['jquery', 'core/log', 'mod_minilesson/definitions', 'mod_minilesson/progresstimer',
-        'mod_minilesson/ttrecorder', 'core/templates', 'core/str', 'core/url'],
-    function ($, log, def, progresstimer, ttrecorder, templates, str, Url) {
+        'mod_minilesson/ttrecorder', 'core/templates', 'core/str', 'core/url', 'core/notification'],
+    function ($, log, def, progresstimer, ttrecorder, templates, str, Url, notification) {
         "use strict"; // jshint ;_;
 
         log.debug('MiniLesson AudioChat: initialising');
@@ -191,6 +191,11 @@ define(
                     },
                     onError: function (err) {
                         log.debug('Chat driver error:', err);
+                        // Cloud Poodll will start no more chats for now. Say so, or the student is left
+                        // with a chat that never starts.
+                        if (err && err.quotamessage) {
+                            notification.alert('', err.quotamessage);
+                        }
                     },
                     onToolCall: function (call) {
                         self.handleToolCall(call);

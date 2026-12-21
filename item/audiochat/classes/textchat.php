@@ -44,6 +44,12 @@ class textchat {
     /** @var int How many times to ask Cloud Poodll for a reply before giving up. */
     const ATTEMPTS = 2;
 
+    /** @var string Tells Cloud Poodll this call is the AI's opening turn, so it counts one chat. */
+    const SUBJECT_START = 'audiochat_start';
+
+    /** @var string Tells Cloud Poodll this call is a later turn of an audio chat. */
+    const SUBJECT_TURN = 'audiochat_turn';
+
     /** @var int The longest a student can speak in one turn, in seconds. */
     const MAX_TURN_SECONDS = 120;
 
@@ -403,6 +409,8 @@ class textchat {
      * @param \context $context the activity context
      * @param string $transcript the chat so far, or '' to start the chat
      * @return array|null reply, showmedia (a picture's file name or '') and endchat, or null on failure
+     * @throws \mod_minilesson\local\exception\cloudpoodllquota when Cloud Poodll will start no more chats
+     *     for this account for now
      */
     public static function fetch_reply(
         itemtype $item,
@@ -426,10 +434,18 @@ class textchat {
             'prompt' => $prompt,
             'language' => $moduleinstance->ttslanguage,
             'region' => $moduleinstance->region,
-            'subject' => 'none',
         ];
+        // The subject tells Cloud Poodll that these calls are audio chat turns, and which one starts a chat,
+        // so it can count chats per account. The AI ignores it. Only the first attempt at the opening turn
+        // says "start": a retry of it is logged as a turn, so one chat is never counted twice.
+        $start = $transcript === '';
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
-            $reply = self::parse_reply(aimanager::call_cp_api($params), $pictures, $toolnames);
+            $params['subject'] = $start && $attempt === 1 ? self::SUBJECT_START : self::SUBJECT_TURN;
+            $response = aimanager::call_cp_api($params);
+            if (utils::is_cp_quota_exceeded($response)) {
+                throw new \mod_minilesson\local\exception\cloudpoodllquota($params['subject']);
+            }
+            $reply = self::parse_reply($response, $pictures, $toolnames);
             if ($reply) {
                 return $reply;
             }

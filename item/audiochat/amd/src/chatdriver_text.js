@@ -78,6 +78,8 @@ define(['jquery', 'core/log', 'core/ajax', 'core/notification', 'core/str',
         active: false,
         speaking: false,
         endedByAI: false,
+        // A message from the server about why the last turn failed, or ''.
+        failureMessage: '',
 
         // Grading.
         gradingData: false,
@@ -404,6 +406,9 @@ define(['jquery', 'core/log', 'core/ajax', 'core/notification', 'core/str',
                 return request();
             }).then(function (result) {
                 if (!result || !result.success) {
+                    // A message comes with the failure when it has a known cause, such as Cloud Poodll
+                    // starting no more chats for now. It is shown in place of the general one.
+                    self.failureMessage = (result && result.message) || '';
                     return null;
                 }
                 self._setDirectTts(result.ttstoken, result.ttsregion);
@@ -467,6 +472,12 @@ define(['jquery', 'core/log', 'core/ajax', 'core/notification', 'core/str',
         },
 
         _showFailure: function () {
+            var known = this.failureMessage;
+            this.failureMessage = '';
+            if (known) {
+                notification.alert('', known);
+                return;
+            }
             str.get_string('textchatfailed', 'minilessonitem_audiochat').then(function (message) {
                 notification.alert('', message);
                 return null;

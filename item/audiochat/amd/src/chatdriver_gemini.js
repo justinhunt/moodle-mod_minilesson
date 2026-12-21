@@ -67,6 +67,9 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
     // for itemdata that predates it. Keep in step with DEFAULT_SILENCEDURATION in
     // classes/itemtype.php.
     var DEFAULT_SILENCE_MS = 3500;
+    // What geminilive.php says when Cloud Poodll will start no more chats for now.
+    // Must match utils::CP_QUOTA_EXCEEDED.
+    var QUOTA_EXCEEDED = 'quota_exceeded';
 
     // Manual (Auto Send off) speech gating. With automaticActivityDetection disabled
     // we delimit the user turn ourselves, and Gemini treats whatever falls between
@@ -498,6 +501,15 @@ define(['jquery', 'core/log', 'core/fragment', 'minilessonitem_audiochat/gradech
                 }
                 return r.json();
             }).then(function (sessionInfo) {
+                if (!sessionInfo || sessionInfo.error) {
+                    // No token. When Cloud Poodll will start no more chats for now, the error carries a
+                    // message for the student, which the UI shows instead of a silent failure.
+                    var error = new Error('geminilive endpoint: ' + (sessionInfo ? sessionInfo.error : 'no reply'));
+                    if (sessionInfo && sessionInfo.error === QUOTA_EXCEEDED) {
+                        error.quotamessage = sessionInfo.message || '';
+                    }
+                    throw error;
+                }
                 // Whether the instructions are in this token (see the note at the top). A server that
                 // does not know about them says nothing, which counts as no.
                 self.instructionsintoken = !!(sessionInfo && sessionInfo.instructions);

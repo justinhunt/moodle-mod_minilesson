@@ -105,7 +105,15 @@ class chat_turn extends external_api {
 
         /** @var \minilessonitem_audiochat\itemtype $itemtype */
         $itemtype = utils::fetch_item_from_itemrecord($item, $moduleinstance, $context);
-        $reply = textchat::fetch_reply($itemtype, $moduleinstance, $context, $transcript);
+        try {
+            $reply = textchat::fetch_reply($itemtype, $moduleinstance, $context, $transcript);
+        } catch (\mod_minilesson\local\exception\cloudpoodllquota $e) {
+            // Only the opening turn can be refused, so the chat never started. The browser shows the message.
+            return $failure + [
+                'error' => utils::CP_QUOTA_EXCEEDED,
+                'message' => \minilessonitem_audiochat\itemtype::get_quota_message($context),
+            ];
+        }
         if (!$reply) {
             return $failure;
         }
@@ -130,6 +138,12 @@ class chat_turn extends external_api {
             'endchat' => new external_value(PARAM_BOOL, 'whether the AI ended the chat'),
             'ttstoken' => new external_value(PARAM_RAW, 'a short lived Azure speech token for the voice, or an empty string'),
             'ttsregion' => new external_value(PARAM_ALPHANUMEXT, 'the Azure region of the token, or an empty string'),
+            'error' => new external_value(
+                PARAM_ALPHANUMEXT,
+                'why the AI did not reply, when known: quota_exceeded if Cloud Poodll will start no more chats for now',
+                VALUE_OPTIONAL
+            ),
+            'message' => new external_value(PARAM_TEXT, 'a message to show the user about the error', VALUE_OPTIONAL),
         ]);
     }
 }

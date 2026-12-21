@@ -50,6 +50,24 @@ class utils {
      */
     const INSTRUCTIONS_RETRY_SECONDS = 900;
 
+    /**
+     * What Cloud Poodll says in returnMessage when it refuses a request because the account has used all
+     * it may in the current period.
+     */
+    const CP_QUOTA_EXCEEDED = 'quota_exceeded';
+
+    /**
+     * Whether a decoded Cloud Poodll reply is a refusal because the account's limit was reached.
+     *
+     * @param mixed $response the decoded reply (returnCode and returnMessage), or null/false
+     * @return bool
+     */
+    public static function is_cp_quota_exceeded($response): bool {
+        return is_object($response)
+            && isset($response->returnCode) && $response->returnCode != 0
+            && isset($response->returnMessage) && $response->returnMessage === self::CP_QUOTA_EXCEEDED;
+    }
+
 
     public static function get_cloud_poodll_server() {
         $conf = get_config(constants::M_COMPONENT);
@@ -1010,6 +1028,8 @@ class utils {
      *     Poodll server does not accept them (an older one), the token is fetched without them.
      * @return string|false the token response as a JSON string. Its "instructions" is true only when the
      *     server put the instructions in the token. False if no token could be fetched.
+     * @throws \mod_minilesson\local\exception\cloudpoodllquota when the account may start no more chats for now.
+     *     Not retried, so the instructions are never wrongly blamed for the refusal.
      */
     public static function fetch_cloudpoodll_audiochat_token(
         $contextid,
@@ -1104,6 +1124,7 @@ class utils {
      * @param string $serverurl the web service address
      * @param array $params the request
      * @return string|false the token response (a JSON string), or false if the call failed
+     * @throws \mod_minilesson\local\exception\cloudpoodllquota when the account's limit was reached
      */
     protected static function call_cloudpoodll_token_function($serverurl, $params) {
         $response = self::curl_fetch($serverurl, $params, 'post');
@@ -1112,6 +1133,9 @@ class utils {
             return false;
         }
         $payloadobject = json_decode($response);
+        if (self::is_cp_quota_exceeded($payloadobject)) {
+            throw new \mod_minilesson\local\exception\cloudpoodllquota($params['wsfunction'] ?? '');
+        }
         if (isset($payloadobject->returnCode) && $payloadobject->returnCode == 0 && isset($payloadobject->returnMessage)) {
             return $payloadobject->returnMessage;
         }

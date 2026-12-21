@@ -121,18 +121,29 @@ if ($inputlanguage !== '') {
 // For cloudpoodll we get it from our cloud poodll server.
 $provider = get_config(constants::M_COMPONENT, 'provider');
 if ($provider == itemtype::PROVIDER_CLOUDPOODLL) {
-    $jsontoken = \mod_minilesson\utils::fetch_cloudpoodll_audiochat_token(
-        $contextid,
-        $voice,
-        $disablevad,
-        $resumehandle,
-        $autosilencems,
-        $turnmode,
-        $model,
-        $inputlanguage,
-        implode(',', $toolnames),
-        $instructions
-    );
+    try {
+        $jsontoken = \mod_minilesson\utils::fetch_cloudpoodll_audiochat_token(
+            $contextid,
+            $voice,
+            $disablevad,
+            $resumehandle,
+            $autosilencems,
+            $turnmode,
+            $model,
+            $inputlanguage,
+            implode(',', $toolnames),
+            $instructions
+        );
+    } catch (\mod_minilesson\local\exception\cloudpoodllquota $e) {
+        // The account may start no more chats for now. Cloud Poodll never refuses a resume, so this is
+        // the start of a chat, and the browser shows the message instead of trying again.
+        header('Content-Type: application/json');
+        echo json_encode([
+            'error' => \mod_minilesson\utils::CP_QUOTA_EXCEEDED,
+            'message' => itemtype::get_quota_message($context),
+        ]);
+        die;
+    }
     if ($jsontoken) {
         header('Content-Type: application/json');
         // Tell the browser plainly whether the instructions are in the token. The cloud server says so, and

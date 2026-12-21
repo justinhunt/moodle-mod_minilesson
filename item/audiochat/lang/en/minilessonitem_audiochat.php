@@ -55,4 +55,6 @@ $string['cloudpoodllaudiochat'] = 'Cloud Poodll (native audio)';
 $string['openai_byok'] = 'OpenAI (BYOK)';
 $string['gemini_byok'] = 'Gemini (BYOK)';
 $string['textchatfailed'] = 'The AI did not reply. Please try again.';
+$string['audiochatquota'] = 'This speaking chat is not available right now. Please tell your teacher.';
+$string['audiochatquota_teacher'] = 'This chat could not start. Your Cloud Poodll account has used all of its audio chat sessions for now. More become available as older sessions pass out of the counting period. The Cloud Poodll (hybrid audio) provider has a separate allowance.';
 $string['unknown'] = 'Unknown';

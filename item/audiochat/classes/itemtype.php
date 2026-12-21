@@ -158,6 +158,19 @@ class itemtype extends item {
     }
 
     /**
+     * What to tell the user when Cloud Poodll will start no more chats for this account for now.
+     *
+     * Teachers are told why and what they can do. Students are told only that the chat is not available.
+     *
+     * @param \context $context the lesson's context
+     * @return string
+     */
+    public static function get_quota_message(\context $context): string {
+        $key = has_capability('mod/minilesson:manage', $context) ? 'audiochatquota_teacher' : 'audiochatquota';
+        return get_string($key, self::get_component());
+    }
+
+    /**
      * The Gemini Live models an admin may choose between.
      *
      * @return string[] model id => label

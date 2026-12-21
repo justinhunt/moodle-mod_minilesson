@@ -26,6 +26,7 @@ namespace mod_minilesson;
  * @copyright  2026 Justin Hunt (poodllsupport@gmail.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \mod_minilesson\utils::fetch_cloudpoodll_audiochat_token
+ * @covers     \mod_minilesson\utils::is_cp_quota_exceeded
  */
 final class audiochat_token_test extends \advanced_testcase {
     /** @var string Cache key the code uses to remember that a server refused the instructions. */
@@ -182,6 +183,46 @@ final class audiochat_token_test extends \advanced_testcase {
         $this->assertSame(0, $this->mock_responses_left());
         $this->assertEmpty(\cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token')
             ->get(self::UNSUPPORTEDKEY));
+    }
+
+    /**
+     * What Cloud Poodll says when the account may start no more chats for now.
+     *
+     * @return string
+     */
+    private function quota_reply(): string {
+        return json_encode(['returnCode' => 1, 'returnMessage' => utils::CP_QUOTA_EXCEEDED]);
+    }
+
+    /**
+     * A quota refusal is thrown at once: not retried without the instructions, and not blamed on them.
+     */
+    public function test_quota_refusal_is_not_retried(): void {
+        \curl::mock_response($this->token_reply(false));
+        \curl::mock_response($this->quota_reply());
+        try {
+            $this->fetch();
+            $this->fail('A quota refusal should throw.');
+        } catch (local\exception\cloudpoodllquota $e) {
+            $this->assertSame('cloudpoodllquota', $e->errorcode);
+        }
+        // One request made, so one reply is left.
+        $this->assertSame(1, $this->mock_responses_left());
+        $this->assertEmpty(\cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token')
+            ->get(self::UNSUPPORTEDKEY));
+    }
+
+    /**
+     * Only a failure that says quota_exceeded counts as a quota refusal.
+     */
+    public function test_is_cp_quota_exceeded(): void {
+        $this->assertTrue(utils::is_cp_quota_exceeded(json_decode($this->quota_reply())));
+        $this->assertFalse(utils::is_cp_quota_exceeded(
+            (object) ['returnCode' => 0, 'returnMessage' => utils::CP_QUOTA_EXCEEDED]
+        ));
+        $this->assertFalse(utils::is_cp_quota_exceeded((object) ['returnCode' => 1, 'returnMessage' => 'failed']));
+        $this->assertFalse(utils::is_cp_quota_exceeded(null));
+        $this->assertFalse(utils::is_cp_quota_exceeded(false));
     }
 
     /**
