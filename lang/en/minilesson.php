@@ -771,6 +771,7 @@ $string['ttspassagevoice'] = "Voice";
 
 
 $string['totalscore'] = 'Total Score:';
+$string['lessonfinished'] = 'Lesson finished';
 $string['score'] = 'Score';
 $string['questiontext'] = 'Question';
 $string['ttsdialoginstructions'] = "Choose the speaker voices for roles A,B and C and enter the dialog. Begin each dialog line with the speaker role + ')'. e.g A) Hello. Sound effect lines begin with >> e.g >>seagulls";

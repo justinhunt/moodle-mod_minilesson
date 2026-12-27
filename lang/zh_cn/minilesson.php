@@ -662,6 +662,7 @@ $string['lessonbank:desc'] = '你可以将课程库中的现成项目导入到�
 $string['lessonbank:loadmoreerror'] = '无法从课程库加载更多课程：{$a}';
 $string['lessonbankurl'] = '课程库网址';
 $string['lessonbankurl_details'] = '课程库网址';
+$string['lessonfinished'] = '课程已完成';
 $string['lessonfont'] = '自定义字体';
 $string['lessonfont_details'] = '显示此 MiniLesson 时用于覆盖站点默认设置的字体名称。拼写和大小写必须完全一致，例如 Andika 或 Comic Sans MS。';
 $string['lessonfont_help'] = '显示此 MiniLesson 时用于覆盖站点默认设置的字体名称。拼写和大小写必须完全一致，例如 Andika 或 Comic Sans MS。';

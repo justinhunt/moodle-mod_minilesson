@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = 'يمكنك استيراد عناصر جاهزة م
 $string['lessonbank:loadmoreerror'] = 'تعذّر تحميل المزيد من الدروس من بنك الدروس: {$a}';
 $string['lessonbankurl'] = 'عنوان URL لبنك الدروس';
 $string['lessonbankurl_details'] = 'عنوان URL لبنك الدروس';
+$string['lessonfinished'] = 'انتهى الدرس';
 $string['lessonfont'] = 'خط مخصص';
 $string['lessonfont_details'] = 'اسم خط سيتجاوز الخط الافتراضي للموقع عند عرض هذا الدرس المصغّر. يجب أن يكون دقيقًا في الإملاء وحالة الأحرف. مثال: Andika أو Comic Sans MS';
 $string['lessonfont_help'] = 'اسم خط سيتجاوز الخط الافتراضي للموقع عند عرض هذا الدرس المصغّر. يجب أن يكون دقيقًا في الإملاء وحالة الأحرف. مثال: Andika أو Comic Sans MS';

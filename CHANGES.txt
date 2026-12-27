@@ -1,3 +1,6 @@
+Version 1.1.67 (Build TBA)
+- New look for the full and simple finish screens. The score, the stars and the buttons (Try Again, See All Results, Back to Course Page) are now together at the top, above the results of each item. Custom finish screens and the teacher's view of an attempt are not changed.
+
 Version 1.1.66 (Build 2026121901)
 - Local translations: a lesson restored or imported from another site could fail to open, with an error about a missing
   user, once a native language was set. The translation task was queued as the person who last saved the item, and that

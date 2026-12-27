@@ -1,0 +1,110 @@
+@use '../../abstracts/variables' as *;
+
+// -----------------------------------------------------------------------------
+// The header of the full and simple finish screens: picture, score and buttons
+// Template: templates/quizfinished.mustache
+// The text wraps under the picture when there is no room beside it. Do not use @container here:
+// Moodle's right to left conversion (RTLCSS) cannot read it, and applies the rules inside it always.
+// -----------------------------------------------------------------------------
+
+.mod_minilesson_quiz_finished.ml_finish_page {
+  border: 0;
+}
+
+.ml_finish {
+  margin-bottom: 1.5rem;
+  text-align: start;
+}
+
+.ml_finish_inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 28px 24px 32px;
+  border-radius: 16px;
+  background: $primary-dark;
+  color: $white;
+}
+
+.ml_finish_medal {
+  flex: none;
+  width: 190px;
+}
+
+.ml_finish_main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ml_finish .ml_finish_title {
+  margin: 0;
+  color: $white;
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ml_finish_score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 1.125rem;
+}
+
+.ml_finish_stars {
+  display: inline-flex;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.35);
+
+  .ml_finish_star_on {
+    color: $warning;
+  }
+}
+
+.ml_finish_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+// The first button is the main one, so it is filled. The others are outlines.
+.ml_finish_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 22px;
+  border: 2px solid $white;
+  border-radius: 10px;
+  font-weight: 600;
+
+  &,
+  &:hover,
+  &:focus {
+    color: $white;
+    text-decoration: none;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  &:first-child {
+    background: $white;
+    color: $primary-hover;
+
+    &:hover {
+      background: $primary-light;
+    }
+  }
+
+  &:focus-visible {
+    outline: 3px solid $warning;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px $text;
+  }
+}

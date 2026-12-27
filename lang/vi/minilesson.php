@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = 'Bạn có thể nhập các mục có sẵn từ n
 $string['lessonbank:loadmoreerror'] = 'Không tải thêm được bài học từ ngân hàng bài học: {$a}';
 $string['lessonbankurl'] = 'URL của ngân hàng bài học';
 $string['lessonbankurl_details'] = 'URL của ngân hàng bài học';
+$string['lessonfinished'] = 'Đã hoàn thành bài học';
 $string['lessonfont'] = 'Phông chữ tùy chỉnh';
 $string['lessonfont_details'] = 'Tên phông chữ sẽ thay thế phông chữ mặc định của trang web khi hiển thị MiniLesson này. Phải chính xác về chính tả và chữ hoa/thường. Ví dụ: Andika hoặc Comic Sans MS';
 $string['lessonfont_help'] = 'Tên phông chữ sẽ thay thế phông chữ mặc định của trang web khi hiển thị MiniLesson này. Phải chính xác về chính tả và chữ hoa/thường. Ví dụ: Andika hoặc Comic Sans MS';

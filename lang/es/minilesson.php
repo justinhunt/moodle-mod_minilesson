@@ -662,6 +662,7 @@ $string['lessonbank:desc'] = 'Puedes importar elementos ya hechos del banco de l
 $string['lessonbank:loadmoreerror'] = 'No se pudieron cargar más lecciones del banco de lecciones: {$a}';
 $string['lessonbankurl'] = 'URL del banco de lecciones';
 $string['lessonbankurl_details'] = 'URL del banco de lecciones';
+$string['lessonfinished'] = 'Lección terminada';
 $string['lessonfont'] = 'Fuente personalizada';
 $string['lessonfont_details'] = 'Un nombre de fuente que anulará el valor predeterminado del sitio para esta MiniLesson al mostrarse. Debe escribirse con la ortografía y las mayúsculas/minúsculas exactas, p. ej. Andika o Comic Sans MS.';
 $string['lessonfont_help'] = 'Un nombre de fuente que anulará el valor predeterminado del sitio para esta MiniLesson al mostrarse. Debe escribirse con la ortografía y las mayúsculas/minúsculas exactas, p. ej. Andika o Comic Sans MS.';

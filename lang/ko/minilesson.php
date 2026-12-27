@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = '레슨 뱅크에서 만들어진 항목을 MiniLes
 $string['lessonbank:loadmoreerror'] = '레슨 뱅크에서 레슨을 더 불러오지 못했어요: {$a}';
 $string['lessonbankurl'] = '레슨 뱅크 URL';
 $string['lessonbankurl_details'] = '레슨 뱅크 URL';
+$string['lessonfinished'] = '레슨 완료';
 $string['lessonfont'] = '사용자 지정 글꼴';
 $string['lessonfont_details'] = '이 MiniLesson을 표시할 때 사이트 기본 글꼴 대신 사용할 글꼴 이름이에요. 철자와 대소문자가 정확해야 해요. 예: Andika 또는 Comic Sans MS';
 $string['lessonfont_help'] = '이 MiniLesson을 표시할 때 사이트 기본 글꼴 대신 사용할 글꼴 이름이에요. 철자와 대소문자가 정확해야 해요. 예: Andika 또는 Comic Sans MS';

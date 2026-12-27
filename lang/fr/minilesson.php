@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = 'Tu peux importer des éléments tout prêts depuis
 $string['lessonbank:loadmoreerror'] = 'Impossible de charger d\'autres leçons depuis la banque de leçons : {$a}';
 $string['lessonbankurl'] = 'URL de la banque de leçons';
 $string['lessonbankurl_details'] = 'URL de la banque de leçons';
+$string['lessonfinished'] = 'Leçon terminée';
 $string['lessonfont'] = 'Police personnalisée';
 $string['lessonfont_details'] = 'Nom d\'une police qui remplacera la police par défaut du site pour cette MiniLesson lors de son affichage. L\'orthographe et la casse doivent être exactes. p. ex. Andika ou Comic Sans MS';
 $string['lessonfont_help'] = 'Nom d\'une police qui remplacera la police par défaut du site pour cette MiniLesson lors de son affichage. L\'orthographe et la casse doivent être exactes. p. ex. Andika ou Comic Sans MS';

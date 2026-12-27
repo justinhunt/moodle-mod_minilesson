@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = 'Ти можеш імпортувати готов�
 $string['lessonbank:loadmoreerror'] = 'Не вдалося завантажити більше уроків із банку уроків: {$a}';
 $string['lessonbankurl'] = 'URL-адреса банку уроків';
 $string['lessonbankurl_details'] = 'URL-адреса банку уроків';
+$string['lessonfinished'] = 'Урок завершено';
 $string['lessonfont'] = 'Власний шрифт';
 $string['lessonfont_details'] = 'Назва шрифту, яка замінить шрифт сайту за замовчуванням під час показу цього MiniLesson. Має точно збігатися за написанням і регістром. Наприклад: Andika або Comic Sans MS';
 $string['lessonfont_help'] = 'Назва шрифту, яка замінить шрифт сайту за замовчуванням під час показу цього MiniLesson. Має точно збігатися за написанням і регістром. Наприклад: Andika або Comic Sans MS';

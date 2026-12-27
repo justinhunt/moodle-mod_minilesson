@@ -663,6 +663,7 @@ $string['lessonbank:desc'] = 'Du kannst fertige Elemente aus der Lektionsbank in
 $string['lessonbank:loadmoreerror'] = 'Weitere Lektionen aus der Lektionsbank konnten nicht geladen werden: {$a}';
 $string['lessonbankurl'] = 'URL der Lektionsbank';
 $string['lessonbankurl_details'] = 'URL der Lektionsbank';
+$string['lessonfinished'] = 'Lektion abgeschlossen';
 $string['lessonfont'] = 'Eigene Schriftart';
 $string['lessonfont_details'] = 'Ein Schriftname, der beim Anzeigen dieser MiniLesson die Standardschrift der Website ersetzt. Schreibweise und Groß-/Kleinschreibung müssen exakt stimmen. z. B. Andika oder Comic Sans MS';
 $string['lessonfont_help'] = 'Ein Schriftname, der beim Anzeigen dieser MiniLesson die Standardschrift der Website ersetzt. Schreibweise und Groß-/Kleinschreibung müssen exakt stimmen. z. B. Andika oder Comic Sans MS';

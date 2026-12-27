@@ -575,10 +575,16 @@ class renderer extends \plugin_renderer_base
             $finishedcontents = $this->render_from_template(constants::M_COMPONENT . '/quizfinished', $tdata);
         }
 
+        // Our own finish screen has a coloured header. Custom screens and the teacher report get a plain box.
+        $finishedclass = constants::M_QUIZ_FINISHED;
+        if (!$teacherreport && $moduleinstance->finishscreen != constants::FINISHSCREEN_CUSTOM) {
+            $finishedclass .= ' ml_finish_page';
+        }
+
         // Put it all in a div and return it.
         $finisheddiv = \html_writer::div(
             $finishedcontents,
-            constants::M_QUIZ_FINISHED,
+            $finishedclass,
             ['id' => constants::M_QUIZ_FINISHED, 'style' => 'display: block']
         );
 

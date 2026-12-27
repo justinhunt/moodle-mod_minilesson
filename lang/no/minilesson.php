@@ -662,6 +662,7 @@ $string['lessonbank:desc'] = 'Du kan importere ferdiglagde elementer fra leksjon
 $string['lessonbank:loadmoreerror'] = 'Kunne ikke laste flere leksjoner fra leksjonsbanken: {$a}';
 $string['lessonbankurl'] = 'URL for leksjonsbank';
 $string['lessonbankurl_details'] = 'URL for leksjonsbank';
+$string['lessonfinished'] = 'Leksjonen er fullført';
 $string['lessonfont'] = 'Egendefinert skrift';
 $string['lessonfont_details'] = 'Et skriftnavn som overstyrer nettstedets standard for denne MiniLesson når den vises. Må ha nøyaktig stavemåte og store/små bokstaver, f.eks. Andika eller Comic Sans MS.';
 $string['lessonfont_help'] = 'Et skriftnavn som overstyrer nettstedets standard for denne MiniLesson når den vises. Må ha nøyaktig stavemåte og store/små bokstaver, f.eks. Andika eller Comic Sans MS.';

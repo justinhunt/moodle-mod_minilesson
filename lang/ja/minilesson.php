@@ -662,6 +662,7 @@ $string['lessonbank:desc'] = 'レッスンバンクから既製のアイテム�
 $string['lessonbank:loadmoreerror'] = 'レッスンバンクからこれ以上レッスンを読み込めませんでした: {$a}';
 $string['lessonbankurl'] = 'レッスンバンクの URL';
 $string['lessonbankurl_details'] = 'レッスンバンクの URL';
+$string['lessonfinished'] = 'レッスン終了';
 $string['lessonfont'] = 'カスタムフォント';
 $string['lessonfont_details'] = '表示時にこの MiniLesson でサイトの既定を上書きするフォント名。綴りと大文字・小文字を正確に指定する必要があります。例：Andika、Comic Sans MS。';
 $string['lessonfont_help'] = '表示時にこの MiniLesson でサイトの既定を上書きするフォント名。綴りと大文字・小文字を正確に指定する必要があります。例：Andika、Comic Sans MS。';

@@ -662,6 +662,7 @@ $string['lessonbank:desc'] = 'Voit tuoda valmiita osioita oppituntipankista Mini
 $string['lessonbank:loadmoreerror'] = 'Lisää oppitunteja ei voitu ladata oppituntipankista: {$a}';
 $string['lessonbankurl'] = 'Oppituntipankin osoite';
 $string['lessonbankurl_details'] = 'Oppituntipankin osoite';
+$string['lessonfinished'] = 'Oppitunti suoritettu';
 $string['lessonfont'] = 'Mukautettu fontti';
 $string['lessonfont_details'] = 'Fontin nimi, joka korvaa sivuston oletusfontin tässä MiniLessonissa näytettäessä. Kirjoitusasun ja kirjainkoon on oltava täsmälleen oikein, esim. Andika tai Comic Sans MS.';
 $string['lessonfont_help'] = 'Fontin nimi, joka korvaa sivuston oletusfontin tässä MiniLessonissa näytettäessä. Kirjoitusasun ja kirjainkoon on oltava täsmälleen oikein, esim. Andika tai Comic Sans MS.';
