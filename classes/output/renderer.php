@@ -567,7 +567,12 @@ class renderer extends \plugin_renderer_base
             // Render the custom finish screen, and restore the original loader.
             $mustache = $this->get_mustache();
             $oldloader = $mustache->getLoader();
-            $mustache->setLoader(new \Mustache_Loader_StringLoader());
+            // Moodle 5.2 upgraded to a namespaced Mustache library. Check the engine we were given rather than using
+            // class_exists(), which on older versions makes the autoloader load the old class file twice (a fatal error).
+            $loaderclass = $mustache instanceof \Mustache\Engine
+                ? \Mustache\Loader\StringLoader::class
+                : '\Mustache_Loader_StringLoader';
+            $mustache->setLoader(new $loaderclass());
             $tpl = $mustache->loadTemplate($moduleinstance->finishscreencustom);
             $finishedcontents = $tpl->render($tdata);
             $mustache->setLoader($oldloader);
